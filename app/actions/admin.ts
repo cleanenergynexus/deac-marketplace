@@ -356,8 +356,9 @@ export async function deleteProject(f: FormData) {
   const id = String(f.get("id"));
   const p = await db.project.findUnique({ where: { id }, include: { linked: { select: { id: true }, orderBy: { createdAt: "asc" } } } });
   if (!p) redirect("/admin/projects");
-  // Deleting an original that has linked listings: the oldest linked listing takes over the shared data room,
-  // screening and wizard drafts, and becomes the group's original.
+  // Deleting an original that has linked listings: the oldest linked listing takes over the shared data room
+  // and screening, and becomes the group's original. Wizard drafts belong to their own listing and go with it
+  // (files they saved stay in the data room).
   if (p.linked.length) {
     const [heir, ...rest] = p.linked.map((x) => x.id);
     await db.$transaction([
@@ -365,7 +366,6 @@ export async function deleteProject(f: FormData) {
       db.project.updateMany({ where: { id: { in: rest } }, data: { linkedToId: heir } }),
       db.dataRoomFolder.updateMany({ where: { projectId: id }, data: { projectId: heir } }),
       db.dataRoomFile.updateMany({ where: { projectId: id }, data: { projectId: heir } }),
-      db.wizardDocument.updateMany({ where: { projectId: id }, data: { projectId: heir } }),
       db.screening.deleteMany({ where: { projectId: heir } }),
       db.screening.updateMany({ where: { projectId: id }, data: { projectId: heir } }),
     ]);
