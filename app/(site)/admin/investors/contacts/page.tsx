@@ -2,6 +2,7 @@ import Link from "next/link";
 import { importInvestors } from "@/app/actions/admin";
 import { Avatar } from "@/components/CrmIcons";
 import { Badge, Empty, PageHeader } from "@/components/ui";
+import { loginLabel, parseLogin } from "@/lib/login";
 import { INVESTOR_STAGES, INVESTOR_TYPES, stageLabel } from "@/lib/constants";
 import { ago, initials } from "@/lib/crm";
 import { loadInvestorCrm } from "@/lib/investor-crm-db";
@@ -62,7 +63,7 @@ export default async function InvestorContacts({ searchParams }: { searchParams:
                     {!i.interests.length && <span className="text-xs text-slate-400">—</span>}
                   </td>
                   <td className="td whitespace-nowrap text-sm">{i.checkMin || i.checkMax ? `${usd(i.checkMin)}–${usd(i.checkMax)}` : "—"}</td>
-                  <td className="td"><Badge tone={memberTone(i.stage)}>{stageLabel(INVESTOR_STAGES, i.stage)}</Badge>{i.user && <div className="mt-0.5 text-[11px] text-slate-500">Login {i.user.status.toLowerCase()}</div>}</td>
+                  <td className="td"><Badge tone={memberTone(i.stage)}>{stageLabel(INVESTOR_STAGES, i.stage)}</Badge>{i.user && <div className="mt-0.5 text-[11px] text-slate-500">Login {loginLabel(parseLogin(i.user.status)).toLowerCase()}</div>}</td>
                   <td className="td whitespace-nowrap text-xs text-slate-600">{ago(lastTouch.get(i.id) ?? i.lastContactAt) ?? "—"}</td>
                   <td className="td">{openTasks.get(i.id) ? <Link href={`/admin/investors/${i.id}?tab=tasks`}><Badge tone="amber">{openTasks.get(i.id)} open</Badge></Link> : <span className="text-xs text-slate-400">—</span>}</td>
                 </tr>

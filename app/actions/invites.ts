@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
+import { createInvestorLogin, moveInvestorLogin } from "@/lib/login-db";
 import { hashPassword, requireAdmin, startSession } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
 import { appUrl, welcomeEmail } from "@/lib/email-templates-db";
@@ -21,6 +22,7 @@ export async function inviteInvestor(_: InviteState, f: FormData): Promise<Invit
   const state = loginState(inv.user);
   if (state === "APPROVED") return { error: `${inv.name} already has a marketplace login.` };
   if (state === "PENDING") return { error: `${inv.name} already applied. Use Approve to let them in.` };
+  if (state === "INFO_REQUESTED") return { error: `${inv.name} is on hold until they send the information the team asked for. Approve them under Access Requests to let them in.` };
   if (state === "REJECTED") return { error: `${inv.name}'s login was declined. Set the membership stage to Approved Member to let them back in.` };
   const taken = await db.user.findUnique({ where: { email: inv.email } });
   if (taken && taken.investorId !== inv.id) return { error: `${inv.email} is already used by another login (team or referral agent). Change the contact's email first.` };
@@ -28,8 +30,11 @@ export async function inviteInvestor(_: InviteState, f: FormData): Promise<Invit
   const { token, hash, expiresAt } = newInvite();
   // Nobody knows this password; the invite link replaces it.
   const unusable = await hashPassword(randomBytes(24).toString("hex"));
-  if (inv.user) await db.user.update({ where: { id: inv.user.id }, data: { inviteTokenHash: hash, inviteExpiresAt: expiresAt, status: "APPROVED" } });
-  else await db.user.create({ data: { email: inv.email, name: inv.name, passwordHash: unusable, role: "INVESTOR", status: "APPROVED", investorId: inv.id, inviteTokenHash: hash, inviteExpiresAt: expiresAt } });
+  const meta = { by: admin.name, byId: admin.id };
+  if (inv.user) {
+    const moved = await moveInvestorLogin(inv.user.id, "INVITED", meta, { inviteTokenHash: hash, inviteExpiresAt: expiresAt });
+    if (!moved.ok) return { error: moved.error };
+  } else await createInvestorLogin("INVITED", { email: inv.email, name: inv.name, passwordHash: unusable, investorId: inv.id, inviteTokenHash: hash, inviteExpiresAt: expiresAt }, meta);
 
   const stage = stageAfterInvite(inv.stage);
   if (stage !== inv.stage) await db.investor.update({ where: { id: inv.id }, data: { stage } });

@@ -5,6 +5,8 @@ import { placeShort } from "@/lib/location";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { setInvestorStage, updateInvestor } from "@/app/actions/admin";
+import { RequestInfoButton } from "@/components/RequestInfoButton";
+import { loginLabel, loginTone } from "@/lib/login";
 import { addInterest, removeInterest } from "@/app/actions/investors";
 import { ActivityComposer } from "@/components/ActivityComposer";
 import { ActivityFeed } from "@/components/ActivityFeed";
@@ -157,7 +159,8 @@ export default async function InvestorRecord({ params, searchParams }: { params:
         </section>
         <section className="card p-4 text-sm">
           <h2 className="mb-2 font-semibold">Membership</h2>
-          <p className="mb-2 text-xs text-slate-500">Marketplace login: {login === "INVITED" ? <Badge tone="blue">Invite sent</Badge> : login === "INVITE_EXPIRED" ? <Badge tone="amber">Invite expired</Badge> : inv.user ? <Badge tone={statusTone(inv.user.status)}>{inv.user.status}</Badge> : "none"}</p>
+          <p className="mb-2 text-xs text-slate-500">Marketplace login: {login === "INVITED" ? <Badge tone="blue">Invite sent</Badge> : login === "INVITE_EXPIRED" ? <Badge tone="amber">Invite expired</Badge> : login === "NONE" ? "none" : <Badge tone={loginTone(login)}>{loginLabel(login)}</Badge>}</p>
+          {(login === "PENDING" || login === "APPROVED" || login === "REJECTED") && <div className="mb-3 text-right"><RequestInfoButton investorId={inv.id} name={inv.name} className="text-xs font-medium text-brand-600 hover:underline" /></div>}
           {(login === "NONE" || login === "INVITED" || login === "INVITE_EXPIRED") && (
             <div className="mb-3 space-y-1">
               {login === "NONE" && <p className="text-xs text-slate-500">Invite {firstName} directly. They skip Access Requests and are approved straight away.</p>}
@@ -186,6 +189,7 @@ export default async function InvestorRecord({ params, searchParams }: { params:
             <span className="flex gap-2">
               <form action={setInvestorStage}><input type="hidden" name="id" value={inv.id} /><input type="hidden" name="stage" value="APPROVED" /><button className="btn">Approve</button></form>
               <form action={setInvestorStage}><input type="hidden" name="id" value={inv.id} /><input type="hidden" name="stage" value="DECLINED" /><button className="btn-danger">Decline</button></form>
+              {login === "PENDING" && <RequestInfoButton investorId={inv.id} name={inv.name} />}
             </span>
           </div>
         )}

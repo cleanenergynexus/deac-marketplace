@@ -4,6 +4,7 @@ import { codeRegion, locationFromForm, placeShort } from "@/lib/location";
 import { redirect } from "next/navigation";
 import { phoneFromForm } from "@/lib/phone";
 import { db } from "@/lib/db";
+import { createInvestorLogin } from "@/lib/login-db";
 import { checkPassword, endSession, hashPassword, startSession } from "@/lib/auth";
 import { funnelStages } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
@@ -68,7 +69,7 @@ export async function applyForAccess(_: unknown, f: FormData) {
     stage: "APPLIED",
   };
   const investor = await db.investor.upsert({ where: { email }, create: { email, ...data }, update: data });
-  const user = await db.user.create({ data: { email, name: data.name, passwordHash: await hashPassword(password), role: "INVESTOR", status: "PENDING", investorId: investor.id } });
+  const user = await createInvestorLogin("APPLIED", { email, name: data.name, passwordHash: await hashPassword(password), investorId: investor.id }, { by: data.name });
   await db.activity.create({ data: { investorId: investor.id, kind: "SYSTEM", body: "Submitted membership application via website." } });
   if (user.role === "AGENT" && user.status !== "APPROVED") return { error: "This referral agent account is suspended. Contact your DEAC partner." };
   await startSession({ uid: user.id, role: "INVESTOR", status: "PENDING", name: user.name });

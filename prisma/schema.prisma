@@ -16,7 +16,7 @@ model User {
   name         String
   passwordHash String
   role         String // ADMIN | INVESTOR | DEVELOPER | AGENT (referral agent, see lib/agents.ts)
-  status       String   @default("PENDING") // PENDING | APPROVED | REJECTED (agents: APPROVED | SUSPENDED)
+  status       String   @default("PENDING") // investors: PENDING | INFO_REQUESTED | APPROVED | REJECTED, only via lib/login-db.ts (agents: APPROVED | SUSPENDED)
   investorId   String?  @unique
   investor     Investor? @relation(fields: [investorId], references: [id])
   developerId  String?  @unique
@@ -50,6 +50,7 @@ model User {
   gmail        GmailAccount?
   agentActivities Activity[] @relation("AgentActivities")
   trackEvents  TrackEvent[]
+  accessEvents AccessEvent[]
   createdAt    DateTime @default(now())
 
   @@index([inviteTokenHash])
@@ -847,5 +848,22 @@ model TrackEvent {
   @@index([visitorId])
   @@index([developerId])
   @@index([clientId])
+  @@index([createdAt])
+}
+
+// Investor marketplace access decisions, one row per transition of User.status (state machine in lib/login.ts).
+// Admin → Access Requests → History reads these; the latest INFO_REQUESTED row is what the investor is asked on /pending.
+model AccessEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // APPLIED | INVITED | APPROVED | DECLINED | INFO_REQUESTED | RESUBMITTED
+  note      String? // INFO_REQUESTED: what the team asked for. RESUBMITTED: the investor's answer
+  projectId String? // INFO_REQUESTED from an NDA: the listing whose NDA went back to waiting
+  by        String? // name of whoever did it (team member or the investor)
+  byId      String? // team member who did it; a resubmission is sent to whoever asked
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
   @@index([createdAt])
 }
