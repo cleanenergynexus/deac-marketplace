@@ -1,5 +1,6 @@
 // Direct investor invites: the team creates an approved login and shares a one-time link to set a password.
 import { createHash, randomBytes } from "node:crypto";
+import { parseLogin, type InvestorLogin } from "./login";
 
 export const INVITE_DAYS = 14;
 
@@ -19,13 +20,11 @@ export const inviteUrl = (base: string, token: string) => `${base.replace(/\/+$/
 export const inviteExpired = (expiresAt: Date | null, now = new Date()) => !expiresAt || expiresAt.getTime() <= now.getTime();
 
 /** Where a CRM contact stands on marketplace access, for the contact record. */
-export type LoginState = "NONE" | "INVITED" | "INVITE_EXPIRED" | "PENDING" | "APPROVED" | "REJECTED";
+export type LoginState = "NONE" | "INVITED" | "INVITE_EXPIRED" | InvestorLogin;
 export function loginState(user: { status: string; inviteTokenHash: string | null; inviteExpiresAt: Date | null } | null, now = new Date()): LoginState {
   if (!user) return "NONE";
   if (user.inviteTokenHash) return inviteExpired(user.inviteExpiresAt, now) ? "INVITE_EXPIRED" : "INVITED";
-  if (user.status === "APPROVED") return "APPROVED";
-  if (user.status === "REJECTED") return "REJECTED";
-  return "PENDING";
+  return parseLogin(user.status);
 }
 
 /** Stages that already mean "member": inviting keeps them; anything else moves to Approved Member. */

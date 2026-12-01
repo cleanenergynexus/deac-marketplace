@@ -3,13 +3,14 @@ import { db } from "@/lib/db";
 import { reviewDealStep, reviewLoi } from "@/app/actions/admin";
 import { Badge, PageHeader, Empty, Section, statusTone } from "@/components/ui";
 import { usd, date } from "@/lib/format";
+import { RequestInfoButton } from "@/components/RequestInfoButton";
 
 export const dynamic = "force-dynamic";
 
 export default async function Lois() {
   const [lois, steps] = await Promise.all([
     db.loi.findMany({ include: { investor: true, project: true }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] }),
-    db.dealStep.findMany({ include: { investor: true, project: true }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] }),
+    db.dealStep.findMany({ include: { investor: { include: { user: { select: { role: true, status: true } } } }, project: true }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] }),
   ]);
   const ndas = steps.filter((d) => d.step === "NDA");
   const diligence = steps.filter((d) => d.step === "DILIGENCE");
@@ -33,12 +34,18 @@ export default async function Lois() {
                 <td className="td"><Link href={`/admin/projects/${d.projectId}`} className="text-brand-600">{d.project.code}</Link></td>
                 <td className="td text-sm">{d.signerName}<div className="text-xs text-slate-500">{d.signerTitle}</div></td>
                 <td className="td text-xs">{date(d.createdAt)}</td>
-                <td className="td"><Badge tone={statusTone(d.status)}>{d.status}</Badge></td>
-                <td className="td">{d.status === "PENDING" && review(d.id)}</td>
+                <td className="td"><Badge tone={statusTone(d.status)}>{d.status}</Badge>{d.investor.user?.status === "INFO_REQUESTED" && <div className="mt-1"><Badge tone="blue">Info requested</Badge></div>}</td>
+                <td className="td">
+                  <div className="flex flex-wrap gap-2">
+                    {d.status === "PENDING" && review(d.id)}
+                    {d.status !== "DECLINED" && d.investor.user?.role === "INVESTOR" && d.investor.user.status !== "INFO_REQUESTED" && <RequestInfoButton investorId={d.investorId} name={d.investor.name} projectId={d.projectId} />}
+                  </div>
+                </td>
               </tr>
             ))}</tbody>
           </table></div>
         ) : <Empty>No NDAs signed yet.</Empty>}
+        <p className="mt-3 text-xs text-slate-500"><b>Request info</b> emails the investor what you need, puts their marketplace access on hold and sends the NDA back to waiting. Their answer comes back to Access Requests. To take back a confirmed NDA without asking anything, use the listing&apos;s Investor Access → Set access → Teaser.</p>
       </Section>
 
       <Section title="2 · Letters of Interest">

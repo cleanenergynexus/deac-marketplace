@@ -3,6 +3,7 @@ import { codeRegion } from "@/lib/location";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { moveInvestorLogin } from "@/lib/login-db";
 import { checkPassword, hashPassword, requireAdmin, requireTeamAdmin } from "@/lib/auth";
 import { checkStaffChange } from "@/lib/tasks";
 import { getTeam } from "@/lib/tasks-db";
@@ -118,14 +119,13 @@ export async function setInvestorStage(f: FormData) {
   const stage = String(f.get("stage"));
   const inv = await db.investor.update({ where: { id }, data: { stage }, include: { user: true } });
   await db.activity.create({ data: { investorId: id, kind: "STAGE", body: `Stage → ${stage}`, by: admin.name } });
-  // Approving the CRM record also approves their login (and declining revokes it).
-  if (inv.user && (stage === "APPROVED" || stage === "ACTIVE")) {
-    const wasPending = inv.user.status !== "APPROVED";
-    await db.user.update({ where: { id: inv.user.id }, data: { status: "APPROVED" } });
-    if (wasPending)
+  // Approving the CRM record also approves their login (and declining revokes it). Other stages leave the login alone.
+  const meta = { by: admin.name, byId: admin.id };
+  if (inv.user && (stage === "APPROVED" || stage === "ACTIVE") && inv.user.status !== "APPROVED") {
+    if ((await moveInvestorLogin(inv.user.id, "APPROVED", meta)).ok)
       await sendEmail({ to: inv.email, toName: inv.name, fromUserId: admin.id, investorId: inv.id, ...(await welcomeEmail("INVESTOR_APPROVED", { firstName: inv.name.split(" ")[0], email: inv.email, sender: admin.name })) });
   }
-  if (inv.user && stage === "DECLINED") await db.user.update({ where: { id: inv.user.id }, data: { status: "REJECTED" } });
+  if (inv.user && stage === "DECLINED" && inv.user.status !== "REJECTED") await moveInvestorLogin(inv.user.id, "DECLINED", meta);
   revalidatePath(`/admin/investors/${id}`);
   revalidatePath("/admin", "layout");
 }
