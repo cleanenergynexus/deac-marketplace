@@ -4,22 +4,24 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { deleteWizardDoc, regenerateWizard, saveDraft, saveToDataRoom } from "@/app/actions/wizard";
 import { MarkdownView } from "@/components/MarkdownView";
-import { KIND_INFO, type WizardKind, type WizardOptions, type WizardStatus } from "@/lib/wizard";
+import { KIND_INFO, type SaveMode, type WizardKind, type WizardOptions, type WizardStatus } from "@/lib/wizard";
 
 type Doc = {
-  id: string; projectId: string; kind: WizardKind; title: string; markdown: string; error: string | null; status: WizardStatus;
+  id: string; projectId: string; dataRoomHref: string; code: string; kind: WizardKind; title: string; markdown: string; error: string | null; status: WizardStatus;
   options: WizardOptions; sourceNotes: { name: string; status: "read" | "skipped"; reason?: string }[]; sourceCount: number;
   webSources: { title: string; url: string }[]; savedAt: string | null; saved: { name: string; url: string }[];
 };
 
 type View = "split" | "preview" | "edit";
 
-export function WizardDocEditor({ doc, storageReady }: { doc: Doc; storageReady: boolean }) {
+export function WizardDocEditor({ doc, storageReady, savedAsNew }: { doc: Doc; storageReady: boolean; savedAsNew: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState(doc.title);
   const [markdown, setMarkdown] = useState(doc.markdown);
   const [view, setView] = useState<View>("split");
-  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ tone: "ok" | "error"; text: string } | null>(
+    savedAsNew ? { tone: "ok", text: "Saved as a new report. The earlier report and its draft are unchanged." } : null,
+  );
   const [pending, start] = useTransition();
   const dirty = title !== doc.title || markdown !== doc.markdown;
 
@@ -49,12 +51,24 @@ export function WizardDocEditor({ doc, storageReady }: { doc: Doc; storageReady:
   });
 
   const save = () => run(() => saveDraft(doc.id, { title, markdown }), "Draft saved.");
-  const toDataRoom = () => run(async () => {
-    if (dirty) { const r = await saveDraft(doc.id, { title, markdown }); if (r.error) return r; }
-    return saveToDataRoom(doc.id);
-  }, doc.kind === "DECK" ? "Saved to the data room as PDF and PowerPoint." : "Saved to the data room as PDF.");
+  const savedAs = doc.kind === "DECK" ? "as PDF and PowerPoint" : "as a PDF";
+  // "overwrite" replaces this draft's own files (or saves them the first time); "new" keeps them and opens a new draft.
+  const toDataRoom = (mode: SaveMode) => start(async () => {
+    setMsg(null);
+    const r = await saveToDataRoom(doc.id, { mode, title, markdown });
+    if (mode === "new" && r.docId) {
+      router.push(`/admin/projects/${doc.projectId}/data-room/wizard/${r.docId}${r.error ? "" : "?saved=new"}`);
+      if (!r.error) return;
+    }
+    if (r.error) setMsg({ tone: "error", text: r.error });
+    else { setMsg({ tone: "ok", text: doc.saved.length ? `Overwrote the saved report ${savedAs}.` : `Saved to the data room ${savedAs}.` }); router.refresh(); }
+  });
+  const overwrite = () => {
+    if (!confirm(`Overwrite ${doc.saved.map((f) => f.name).join(" and ")} in the data room with this text? The previous version can't be recovered. To keep it, choose "Save as new report" instead.`)) return;
+    toDataRoom("overwrite");
+  };
   const again = () => {
-    if (!confirm("Claude will write this document again from the same files and settings. Your edits to the current draft will be replaced. Continue?")) return;
+    if (!confirm("Claude will write this draft again from the same files and settings. Your edits to the current draft text will be replaced (files already saved to the data room stay as they are). Continue?")) return;
     run(() => regenerateWizard(doc.id));
   };
   const remove = () => {
@@ -105,9 +119,20 @@ export function WizardDocEditor({ doc, storageReady }: { doc: Doc; storageReady:
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={save} disabled={pending || !dirty}>{dirty ? "Save draft" : "Draft saved"}</button>
-          <button className="btn" onClick={toDataRoom} disabled={pending || !storageReady || !markdown.trim()} title={storageReady ? undefined : "Connect file storage first (see the data room page)"}>
-            {pending ? "Working…" : doc.saved.length ? "Update in data room" : "Save to data room"}
-          </button>
+          {doc.saved.length ? (
+            <>
+              <button className="btn-ghost" onClick={overwrite} disabled={pending || !storageReady || !markdown.trim()} title={storageReady ? "Replace the saved files with this text" : "Connect file storage first (see the data room page)"}>
+                Overwrite existing report
+              </button>
+              <button className="btn" onClick={() => toDataRoom("new")} disabled={pending || !storageReady || !markdown.trim()} title={storageReady ? "Keep the saved report and save this text as a new one" : "Connect file storage first (see the data room page)"}>
+                {pending ? "Working…" : "Save as new report"}
+              </button>
+            </>
+          ) : (
+            <button className="btn" onClick={() => toDataRoom("overwrite")} disabled={pending || !storageReady || !markdown.trim()} title={storageReady ? undefined : "Connect file storage first (see the data room page)"}>
+              {pending ? "Working…" : "Save to data room"}
+            </button>
+          )}
         </div>
       </div>
       {msg && <p className={`rounded p-3 text-sm ${msg.tone === "error" ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{msg.text}</p>}
@@ -134,12 +159,12 @@ export function WizardDocEditor({ doc, storageReady }: { doc: Doc; storageReady:
           {doc.saved.length ? (
             <>
               <ul className="space-y-1">{doc.saved.map((f) => <li key={f.url}><a href={f.url} target="_blank" rel="noreferrer" className="text-brand-600 underline">{f.name}</a></li>)}</ul>
-              <p className="text-xs text-slate-500">{dirty ? "You have unsaved edits. " : ""}&quot;Update in data room&quot; replaces these files and keeps their place and any listing sharing.</p>
+              <p className="text-xs text-slate-500">{dirty ? "You have unsaved edits. " : ""}<b>Overwrite existing report</b> replaces these files and keeps their place and any listing sharing. <b>Save as new report</b> keeps them and saves your text as a new {doc.code} report.</p>
             </>
           ) : (
-            <p className="text-slate-600">Not saved yet. Saving files it in <b>{KIND_INFO[doc.kind].folder}</b> (or a matching folder that already exists){deck ? " as PDF and PowerPoint" : " as a PDF"}.</p>
+            <p className="text-slate-600">Not saved yet. Saving files it for {doc.code} in <b>{KIND_INFO[doc.kind].folder}</b> (or a matching folder that already exists) {savedAs}.</p>
           )}
-          <p className="text-xs text-slate-500">To show it to investors, open the <Link href={`/admin/projects/${doc.projectId}/data-room`} className="text-brand-600">data room</Link> and use <b>Share on listing</b> on the file.</p>
+          <p className="text-xs text-slate-500">To show it to investors, open the <Link href={doc.dataRoomHref} className="text-brand-600">data room</Link> and use <b>Share on listing</b> on the file.</p>
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
             <button className="btn-ghost" onClick={again} disabled={pending}>↻ Write again</button>
             <button className="btn-danger" onClick={remove} disabled={pending}>Delete draft</button>

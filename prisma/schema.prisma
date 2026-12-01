@@ -373,7 +373,7 @@ model DataRoomFile {
 // The team edits the Markdown, then saves it into the data room as PDF (decks also as PowerPoint).
 model WizardDocument {
   id          String   @id @default(cuid())
-  projectId   String
+  projectId   String // the listing it is written for; linked listings read and save in their original's data room
   project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   kind        String // TEASER | REPORT | DECK | CUSTOM (lib/wizard.ts)
   title       String

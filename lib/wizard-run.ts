@@ -6,6 +6,7 @@ import { filePathLabel } from "@/lib/dataroom";
 import { docxText, pptxText, xlsxText } from "@/lib/office";
 import { evaluate, parseInputs } from "@/lib/valuation";
 import { getScoring } from "@/lib/scoring-db";
+import { dataRoomProjectId } from "@/lib/listing-links-db";
 import {
   IMAGE_MEDIA, MAX_TEXT_CHARS, SYSTEM_PROMPT, briefFor, cleanDraft, planSources, projectFactsText, readKind,
   type ValuationFacts, type WizardKind, type WizardOptions,
@@ -83,8 +84,9 @@ export async function runWizard(docId: string) {
   const fail = (error: string) => db.wizardDocument.update({ where: { id: docId }, data: { status: "FAILED", error } });
   try {
     const options = JSON.parse(doc.options) as WizardOptions;
-    const p = doc.project;
-    const { blocks, notes } = await loadSources(p.id, JSON.parse(doc.sourceIds) as string[]);
+    const p = doc.project; // the listing this document is for (its code, deal type and terms)
+    // Linked listings share their original's data room.
+    const { blocks, notes } = await loadSources(await dataRoomProjectId(p.id), JSON.parse(doc.sourceIds) as string[]);
     await db.wizardDocument.update({ where: { id: docId }, data: { sourceNotes: JSON.stringify(notes) } });
     if (!blocks.length && !options.webResearch && doc.kind === "CUSTOM" && !options.instructions.trim()) return fail("Pick at least one readable file, or turn on web research.");
 

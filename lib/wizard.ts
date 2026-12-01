@@ -18,6 +18,9 @@ export const KIND_INFO: Record<WizardKind, { label: string; blurb: string; icon:
 export const WIZARD_STATUSES = ["GENERATING", "READY", "FAILED"] as const;
 export type WizardStatus = (typeof WIZARD_STATUSES)[number];
 
+/** How the editor saves into the data room: replace this draft's own files, or keep them and save a new draft + files. */
+export type SaveMode = "overwrite" | "new";
+
 /** A generation still marked running after this long has died with its server function. */
 export const STALE_AFTER_MS = 15 * 60 * 1000;
 export const effectiveStatus = (status: string, updatedAt: Date | string, now = Date.now()): WizardStatus =>

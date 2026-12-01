@@ -16,7 +16,7 @@ export async function listingGroup(projectId: string) {
   return rows.sort((a, b) => Number(!!a.linkedToId) - Number(!!b.linkedToId));
 }
 
-/** The project id that holds this listing's data room, screening and wizard drafts (its group's original listing). */
+/** The project id that holds this listing's data room and screening (its group's original listing). Wizard drafts stay per listing. */
 export async function dataRoomProjectId(projectId: string) {
   const p = await db.project.findUnique({ where: { id: projectId }, select: { id: true, linkedToId: true } });
   return p ? groupRootId(p) : projectId;
