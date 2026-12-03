@@ -35,6 +35,7 @@ import { getAgents } from "@/lib/agents-db";
 import { assigneeOptions, staffLevel } from "@/lib/tasks";
 import { getTaskEditing, getTaskPeople, visibleTimelineWhere } from "@/lib/tasks-db";
 import { EngagementPanel, EngagementSummary } from "@/components/EngagementPanel";
+import { AiInvestorCard } from "@/components/SalesTeamCards";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,8 @@ const EMAIL_ERRORS: Record<string, string> = {
 const STEP_TONE = { PENDING: "amber", APPROVED: "green", DECLINED: "red" } as const;
 
 /** Investor contact record, same layout as a Developer CRM contact: details left, communications middle, company and listings right. */
+export const maxDuration = 300; // AI Sales Team buttons run the agent after the action responds
+
 export default async function InvestorRecord({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; emailError?: string }> }) {
   const { id } = await params;
   const { tab: rawTab, emailError } = await searchParams;
@@ -222,6 +225,7 @@ export default async function InvestorRecord({ params, searchParams }: { params:
 
       {/* Right: associations */}
       <aside className="space-y-4 lg:col-start-2 xl:col-start-auto">
+        <AiInvestorCard investorId={inv.id} firstName={firstName} />
         <section className="card p-4">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold"><CrmIcon name="COMPANY" /> Company</h2>
           {inv.company ? (

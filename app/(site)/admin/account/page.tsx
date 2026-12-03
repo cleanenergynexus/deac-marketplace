@@ -6,6 +6,7 @@ import { ActionForm } from "@/components/ActionForm";
 import { Field, PageHeader, Section } from "@/components/ui";
 import { GmailPanel } from "@/components/GmailPanel";
 import { getGmailAccount, gmailSetupMissing } from "@/lib/gmail-db";
+import { canDraft } from "@/lib/gmail";
 import { saveMySignature } from "@/app/actions/gmail";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ const GMAIL_NOTICE: Record<string, { tone: "ok" | "error"; text: string }> = {
   linked: { tone: "ok", text: "Gmail linked. Your recent emails with CRM contacts are being filed on their records." },
   denied: { tone: "error", text: "Gmail wasn't linked: the Google screen was cancelled." },
   expired: { tone: "error", text: "That Google sign-in took too long or came from another browser. Try Link Gmail again." },
-  scopes: { tone: "error", text: "Gmail is linked, but Google didn't grant every permission. Click Link again and leave both Gmail boxes ticked on Google's screen." },
+  scopes: { tone: "error", text: "Gmail is linked, but Google didn't grant every permission. Click Link again and leave every Gmail box ticked on Google's screen." },
   setup: { tone: "error", text: "Gmail linking isn't set up on the server yet (see below)." },
   error: { tone: "error", text: "Gmail wasn't linked." },
 };
@@ -31,6 +32,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
       <PageHeader title="My Account" subtitle={`${me?.name} · ${me?.email}`} />
       <Section title="Gmail">
         {notice && <p className={`mb-4 rounded p-3 text-sm ${notice.tone === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{notice.text}{gmail === "error" && msg ? ` ${msg}` : ""}</p>}
+        {linked && !canDraft(linked.scope) && <p className="mb-4 rounded bg-amber-50 p-3 text-sm text-amber-900">The AI Sales Team saves email drafts in your Gmail. Click Link Gmail again (or unlink and link) and accept the new &quot;manage drafts&quot; permission on Google&apos;s screen.</p>}
         <GmailPanel
           linked={linked && { email: linked.email, lastSyncAt: linked.lastSyncAt, lastSyncError: linked.lastSyncError, lastSyncAdded: linked.lastSyncAdded }}
           missing={gmailSetupMissing()}

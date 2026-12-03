@@ -3,7 +3,7 @@ import "server-only";
 import type { GmailAccount, Prisma } from "@prisma/client";
 import { db } from "./db";
 import { open, seal, tokenKey } from "./secret-box";
-import { CALLBACK_PATH, addressQueries, addresses, afterQuery, attachmentNames, buildRaw, displayName, header, messageText, type GmailMessage } from "./gmail";
+import { CALLBACK_PATH, addressQueries, canDraft, addresses, afterQuery, attachmentNames, buildRaw, displayName, header, messageText, type GmailMessage } from "./gmail";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const appUrl = () => process.env.PUBLIC_APP_URL || "https://marketplace.deacna.com";
@@ -113,6 +113,23 @@ export async function sendViaGmail(userId: string, o: { to: string; toName?: str
     // Only used to avoid duplicates later; the send itself worked.
   }
   return { mailbox: a.email, gmailMessageId: sent.id, gmailThreadId: sent.threadId, emailMessageId };
+}
+
+export type GmailDraft = { mailbox: string; draftId: string; messageId: string; threadId: string };
+
+/**
+ * Saves an email as a DRAFT in the team member's Gmail (the AI Sales Team's only way to write email: a person sends it).
+ * With threadId + inReplyTo it lands in that conversation as a reply. Throws when Gmail isn't linked or lacks the scope.
+ */
+export async function createDraft(userId: string, o: { to: string; toName?: string | null; cc?: string[]; subject: string; text: string; threadId?: string | null; inReplyTo?: string | null }): Promise<GmailDraft> {
+  const a = await db.gmailAccount.findUnique({ where: { userId }, include: { user: { select: { name: true, email: true, supportInbox: true } } } });
+  if (!a) throw new Error("Gmail isn't linked for this team member. Link it under My Account, then retry.");
+  if (!canDraft(a.scope)) throw new Error("Gmail was linked before drafts were allowed. Click Link Gmail again under My Account (Google will ask for the new permission), then retry.");
+  const from = a.user.supportInbox ? a.user.email : a.email;
+  const raw = buildRaw({ from, fromName: a.user.name, to: o.to, toName: o.toName, cc: o.cc, subject: o.subject, text: o.text, inReplyTo: o.inReplyTo });
+  const message = o.threadId ? { raw, threadId: o.threadId } : { raw };
+  const d = await gmail<{ id: string; message: { id: string; threadId: string } }>(a, "/drafts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }) });
+  return { mailbox: a.email, draftId: d.id, messageId: d.message.id, threadId: d.message.threadId };
 }
 
 /** Who a timeline entry belongs to. */

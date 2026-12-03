@@ -8,7 +8,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const me = await requireAdmin();
   // Turns new emails to the Technical Support inbox into tasks (at most every couple of minutes, after the page is sent).
   after(checkSupportInboxQuietly);
-  const [pendingLois, pendingSteps, openReqs, applied, agentApplied, myTasks, awaitingSignature] = await Promise.all([
+  const [pendingLois, pendingSteps, openReqs, applied, agentApplied, myTasks, awaitingSignature, agentSuggestions] = await Promise.all([
     db.loi.count({ where: { status: "PENDING" } }),
     db.dealStep.count({ where: { status: "PENDING" } }),
     db.analysisRequest.count({ where: { status: { not: "DELIVERED" } } }),
@@ -16,9 +16,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     db.agentApplication.count({ where: { status: "PENDING" } }),
     db.activity.count({ where: { kind: "TASK", assigneeId: me.id, doneAt: null } }),
     db.signatureRequest.count({ where: { status: { in: ["SENT", "VIEWED"] } } }),
+    db.agentAction.count({ where: { status: { in: ["PROPOSED", "FAILED"] } } }),
   ]);
   const items: NavItem[] = [
     { href: "/admin", label: "Dashboard" },
+    { href: "/admin/sales-team", label: "AI Sales Team", count: agentSuggestions, children: [{ href: "/admin/sales-team/settings", label: "Agent Settings" }] },
     { href: "/admin/tasks", label: "Tasks", count: myTasks },
     { href: "/admin/sprints", label: "Sprints", children: [{ href: "/admin/sprints/templates", label: "Sprint Templates" }] },
     { href: "/admin/access", label: "Access Requests", count: applied + agentApplied },

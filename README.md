@@ -105,6 +105,16 @@ The board has one tile per investor per listing (contact and company first, list
 
 Tiles are created and moved forward on their own when an investor signs a listing's NDA, sends an LOI, has an LOI approved, gets diligence access or sends an intake request (never backwards). Existing NDAs, LOIs and intake requests become tiles the first time a CRM page loads, and investors' free-text firm names become companies.
 
+## AI Sales Team (Admin → AI Sales Team)
+
+A **Sales Manager** agent reviews the Investor CRM board (every morning via `/api/cron/sales-team`, or Run Now), picks the investor-listing tiles that need attention (NDA/LOI waiting, overdue tasks, active on the listing but not contacted, quiet past the follow-up window) and hands work to three sub-agents:
+
+- **Investor Intelligence**: a brief on the investor from the CRM record, synced Gmail, notes, NDAs/LOIs and platform activity (optionally the web).
+- **Scheduler**: writes the next email (in the existing Gmail conversation when there is one, with your booking link) and a follow-up task.
+- **Project Readiness**: checklist + judgement on whether a listing is Ready to Market and Ready for Diligence, with gaps, tasks and a sponsor email asking for missing documents.
+
+Emails are only ever saved as **Gmail drafts** in the team member's own mailbox (`gmail.compose` scope; people linked before this must click Link Gmail again). Moving a tile on the board always waits for Approve; drafts and tasks run on their own or wait, per Agent Settings. Code: `lib/sales-agents*.ts`. Needs `ANTHROPIC_API_KEY` and `CRON_SECRET`.
+
 ## Referral agents
 
 Outside agents who bring developers and investors to DEAC. **Team → Referral agents** adds an agent login and assigns their **DEAC partner** (a team member who supports their deals and meetings). Agents sign in at `/login` and land on their own portal at `/agent`; they can't open the admin area or the investor marketplace.
