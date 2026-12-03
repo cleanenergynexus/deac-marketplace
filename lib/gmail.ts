@@ -1,10 +1,18 @@
 // Gmail helpers with no database or network access: OAuth URL, reading messages, building outgoing mail.
 
+/** Lets the AI Sales Team save emails as drafts in the team member's Gmail (never sends them). */
+export const COMPOSE_SCOPE = "https://www.googleapis.com/auth/gmail.compose";
+
 /**
- * What the app asks Google for. gmail.readonly reads mail to file it on CRM records; gmail.send sends as the team member.
- * Both are "restricted" Gmail scopes: an Internal app on the company's Google Workspace needs no Google review.
+ * What the app asks Google for. gmail.readonly reads mail to file it on CRM records; gmail.send sends as the team member;
+ * gmail.compose creates the AI Sales Team's drafts. All are "restricted" Gmail scopes: an Internal app on the company's
+ * Google Workspace needs no Google review. Mailboxes linked before gmail.compose was added keep working for reading and
+ * sending; they need "Link Gmail" again before drafts work (canDraft).
  */
-export const GMAIL_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send"];
+export const GMAIL_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.send", COMPOSE_SCOPE];
+
+/** Did the person grant draft creation when they linked Gmail? */
+export const canDraft = (granted: string) => granted.split(/\s+/).includes(COMPOSE_SCOPE);
 
 export const CALLBACK_PATH = "/api/google/callback";
 /** Short-lived cookie that ties Google's answer to the browser and login that asked. */
@@ -153,13 +161,15 @@ const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
 const b64Lines = (s: string) => Buffer.from(s.replace(/\r?\n/g, "\r\n"), "utf8").toString("base64").replace(/.{76}/g, "$&\r\n");
 
 /** An email as Gmail's API wants it (base64url RFC 2822): plain text, or text plus HTML as multipart/alternative. */
-export function buildRaw(o: { fromName?: string | null; from: string; to: string; toName?: string | null; subject: string; text: string; html?: string | null; replyTo?: string | null; cc?: string[] }): string {
+export function buildRaw(o: { fromName?: string | null; from: string; to: string; toName?: string | null; subject: string; text: string; html?: string | null; replyTo?: string | null; cc?: string[]; inReplyTo?: string | null }): string {
   const headers = [
     `From: ${nameAddr(o.fromName, oneLine(o.from))}`,
     `To: ${nameAddr(o.toName, oneLine(o.to))}`,
     ...(o.cc?.length ? [`Cc: ${o.cc.map(oneLine).join(", ")}`] : []),
     ...(o.replyTo ? [`Reply-To: ${oneLine(o.replyTo)}`] : []),
     `Subject: ${encodeWord(oneLine(o.subject))}`,
+    // Answering an email: these keep the reply in the same conversation in every mail program, not only Gmail.
+    ...(o.inReplyTo ? [`In-Reply-To: ${oneLine(o.inReplyTo)}`, `References: ${oneLine(o.inReplyTo)}`] : []),
     "MIME-Version: 1.0",
   ];
   const part = (type: string, body: string) => `Content-Type: ${type}; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64Lines(body)}`;
@@ -178,3 +188,6 @@ export const threadUrl = (mailbox: string, threadId: string) => `https://mail.go
 
 /** Gmail `after:` takes seconds since 1970. */
 export const afterQuery = (d: Date) => `after:${Math.floor(d.getTime() / 1000)}`;
+
+/** Opens a saved draft in Gmail (the compose window), in the right account. */
+export const draftUrl = (mailbox: string, messageId: string) => `https://mail.google.com/mail/?authuser=${encodeURIComponent(mailbox)}#drafts?compose=${messageId}`;

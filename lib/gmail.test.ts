@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addressQueries, addresses, attachmentNames, authUrl, buildRaw, displayName, messageText, missingScopes, stripQuoted, type GmailMessage } from "./gmail";
+import { addressQueries, addresses, attachmentNames, authUrl, buildRaw, canDraft, displayName, messageText, missingScopes, stripQuoted, type GmailMessage } from "./gmail";
 import { open, seal } from "./secret-box";
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
@@ -20,7 +20,9 @@ test("builds the Google consent URL for offline Gmail access", () => {
   assert.equal(u.searchParams.get("state"), "abc");
   assert.match(u.searchParams.get("scope")!, /gmail\.readonly/);
   assert.match(u.searchParams.get("scope")!, /gmail\.send/);
-  assert.deepEqual(missingScopes("openid https://www.googleapis.com/auth/gmail.send"), ["https://www.googleapis.com/auth/gmail.readonly"]);
+  assert.deepEqual(missingScopes("openid https://www.googleapis.com/auth/gmail.send"), ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"]);
+  assert.equal(canDraft("openid https://www.googleapis.com/auth/gmail.send"), false);
+  assert.equal(canDraft("https://www.googleapis.com/auth/gmail.compose openid"), true);
 });
 
 test("searches for mail with CRM addresses in chunks", () => {
@@ -73,4 +75,10 @@ test("seals and opens tokens, and rejects tampering or the wrong key", () => {
   assert.throws(() => open(parts.join("."), key));
   const b64key = Buffer.alloc(32, 7).toString("base64");
   assert.equal(open(seal("t", b64key), b64key), "t");
+});
+
+test("a draft that answers an email carries In-Reply-To and References", () => {
+  const raw = Buffer.from(buildRaw({ from: "a@deac.com", to: "b@x.com", subject: "Re: SC-003", text: "Hi", inReplyTo: "<abc@mail.gmail.com>" }), "base64url").toString("utf8");
+  assert.match(raw, /In-Reply-To: <abc@mail.gmail.com>\r\nReferences: <abc@mail.gmail.com>/);
+  assert.doesNotMatch(Buffer.from(buildRaw({ from: "a@deac.com", to: "b@x.com", subject: "Hi", text: "Hi" }), "base64url").toString("utf8"), /In-Reply-To/);
 });

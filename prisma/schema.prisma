@@ -129,6 +129,8 @@ model Investor {
   interests        InvestorInterest[]
   favorites        Favorite[]
   signatures       SignatureRequest[]
+  agentRuns        AgentRun[]
+  agentActions     AgentAction[]
 
   @@index([firmId])
   @@index([referredById])
@@ -318,6 +320,8 @@ model Project {
   comments         ListingComment[]
   agentEdits       ListingEdit[]
   sprints          Sprint[]
+  agentRuns        AgentRun[]
+  agentActions     AgentAction[]
 
   @@index([linkedToId])
 }
@@ -866,4 +870,71 @@ model AccessEvent {
 
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+// AI Sales Team (lib/sales-agents.ts). One run of one agent: the Sales Manager, or a sub-agent it (or a person) started.
+// Status RUNNING | DONE | FAILED, written only by lib/sales-agents-db.ts; a RUNNING row older than 15 min reads FAILED.
+model AgentRun {
+  id          String    @id @default(cuid())
+  agent       String // SALES_MANAGER | INVESTOR_INTEL | SCHEDULER | READINESS
+  status      String    @default("RUNNING")
+  trigger     String // MANUAL | NIGHTLY | DELEGATED
+  parentId    String? // the Sales Manager run that handed this work over
+  parent      AgentRun?  @relation("Delegation", fields: [parentId], references: [id], onDelete: Cascade)
+  children    AgentRun[] @relation("Delegation")
+  investorId  String?
+  investor    Investor? @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  projectId   String?
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  actorId     String? // team member it works for: drafts go to their Gmail, tasks to them
+  requestedBy String? // name shown on the dashboard
+  summary     String    @default("")
+  output      String    @default("{}") // JSON: the agent's answer (lib/sales-agents.ts *Output types)
+  error       String?
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  actions     AgentAction[]
+
+  @@index([agent, startedAt])
+  @@index([investorId, agent])
+  @@index([projectId, agent])
+  @@index([startedAt])
+}
+
+// Something an agent wants done: a Gmail draft, a task, or a move on the Investor CRM board.
+// PROPOSED → EXECUTING → DONE | FAILED, or PROPOSED/FAILED → REJECTED (lib/sales-agents.ts, writers in lib/sales-agents-db.ts).
+model AgentAction {
+  id         String    @id @default(cuid())
+  runId      String
+  run        AgentRun  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  agent      String
+  kind       String // DRAFT_EMAIL | CREATE_TASK | MOVE_STAGE
+  status     String    @default("PROPOSED")
+  dedupeKey  String // same suggestion again: skipped while one is open or recently decided
+  investorId String?
+  investor   Investor? @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  projectId  String?
+  project    Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title      String
+  reason     String    @default("")
+  payload    String // JSON ActionPayload
+  result     String? // JSON: Gmail draft ids / task id
+  error      String?
+  decidedBy  String? // who approved or rejected ("Automatic" when settings let it run on its own)
+  decidedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status, createdAt])
+  @@index([dedupeKey])
+  @@index([investorId])
+  @@index([projectId])
+}
+
+// AI Sales Team settings, one row "default" (JSON AgentSettings in lib/sales-agents.ts).
+model AgentSettingsRow {
+  id        String   @id
+  config    String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }

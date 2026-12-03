@@ -25,10 +25,13 @@ import { Discussion, EditLog } from "@/components/ListingCollab";
 import { CommentForm } from "@/components/ListingCollabForms";
 import { listingAgents, listingCollab } from "@/lib/listing-collab-db";
 import { docStage, investorStage, parseDisclosure, SECTIONS, STAGES, STAGE_INFO, type StepStatus } from "@/lib/disclosure";
+import { AiReadinessCard } from "@/components/SalesTeamCards";
 
 const stageOptions = STAGES.map((s) => ({ value: s, label: `${STAGE_INFO[s].step}${s === "TEASER" ? " (all members)" : ""}` }));
 
 export const dynamic = "force-dynamic";
+
+export const maxDuration = 300; // "Check Readiness" runs the agent after the action responds
 
 export default async function ProjectAdmin({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ duplicated?: string }> }) {
   const { id } = await params;
@@ -95,6 +98,7 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
           <b>Linked listing created as a draft.</b> It shares the data room and project facts with {group.filter((g) => g.id !== p.id).map((g) => `${g.code} (${dealShort(g.dealType)})`).join(", ")}. Set its pricing, terms and documents below, then change Visibility to publish it.
         </div>
       )}
+      <AiReadinessCard projectId={p.id} code={p.code} />
       <Section title="Listing"><ProjectForm p={p} developers={developers} action={updateProject} deleteAction={deleteProject} linkedCount={group.length - 1}
         documents={p.documents.map((d) => ({ id: d.id, name: d.name, url: d.url === "#" ? "" : d.url, access: docStage(d.access), ...(d.fileId && { fileId: d.fileId }) }))}
         dataRoom={{ projectId: root, folders: room.folders, files: room.files }} /></Section>

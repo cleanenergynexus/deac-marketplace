@@ -9,6 +9,7 @@ import { getTaskPeople, pickAssignee } from "@/lib/tasks-db";
 import { notifyTaskAssignee } from "@/lib/task-mail";
 import { STEP_SOURCE, STEP_STAGE, accessForColumn, advanceStage } from "@/lib/investor-crm";
 import { confirmListingAccess } from "@/lib/access-db";
+import { moveInterestStage } from "@/lib/investor-board-db";
 import { DEFAULT_INVESTOR_PIPELINE, funnelStages, normalizePipeline, pipelineLabel, placeStage, type PipelineConfig } from "@/lib/pipeline";
 import { getInvestorPipeline, PIPELINE_ROW } from "@/lib/pipeline-db";
 import { INVESTOR_TYPES } from "@/lib/constants";
@@ -98,22 +99,14 @@ export async function addInterest(f: FormData) {
 /** Moves one investor-listing tile on the Investor CRM board. */
 export async function setInterestStage(f: FormData) {
   const admin = await requireAdmin();
-  const id = String(f.get("id"));
-  const stage = String(f.get("stage"));
-  const row = await db.investorInterest.findUniqueOrThrow({ where: { id } });
-  const { p, stages } = await stagesFor(row.projectId);
-  if (!stages.some((x) => x.value === stage)) throw new Error("That stage isn't in this deal type's funnel.");
-  if (row.stage === stage) return;
-  await db.investorInterest.update({ where: { id }, data: { stage } });
-  await db.activity.create({ data: { investorId: row.investorId, projectId: row.projectId, kind: "STAGE", body: `${p.code} (${p.title}) stage → ${pipelineLabel(stages, stage)}`, by: admin.name } });
-  // The column stands for listing access too: "NDA Signed" confirms the NDA on the listing, and so on (never lowers it).
-  const access = accessForColumn(stages, stage);
-  if (access && (await confirmListingAccess(row.investorId, row.projectId, access, admin.name))) {
-    revalidatePath(`/admin/projects/${row.projectId}`);
-    revalidatePath(`/marketplace/${row.projectId}`);
+  const r = await moveInterestStage(String(f.get("id")), String(f.get("stage")), admin.name);
+  if (!r.ok) throw new Error(r.error);
+  if (r.accessChanged) {
+    revalidatePath(`/admin/projects/${r.projectId}`);
+    revalidatePath(`/marketplace/${r.projectId}`);
     revalidatePath("/admin/lois");
   }
-  revalidateInvestorCrm(row.investorId);
+  if (r.moved) revalidateInvestorCrm(r.investorId);
 }
 
 /** Unlinks an investor from a listing. Their NDA / LOI history stays; the tile can be added back later. */
