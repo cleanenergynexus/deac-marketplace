@@ -8,7 +8,7 @@ import { addressFromForm } from "@/lib/address";
 import { getTaskPeople, pickAssignee } from "@/lib/tasks-db";
 import { notifyTaskAssignee } from "@/lib/task-mail";
 import { STEP_SOURCE, STEP_STAGE, accessForColumn, advanceStage } from "@/lib/investor-crm";
-import { confirmListingAccess } from "@/lib/access-db";
+import { confirmListingAccess, removeFromListing } from "@/lib/access-db";
 import { moveInterestStage } from "@/lib/investor-board-db";
 import { DEFAULT_INVESTOR_PIPELINE, funnelStages, normalizePipeline, pipelineLabel, placeStage, type PipelineConfig } from "@/lib/pipeline";
 import { getInvestorPipeline, PIPELINE_ROW } from "@/lib/pipeline-db";
@@ -109,12 +109,20 @@ export async function setInterestStage(f: FormData) {
   if (r.moved) revalidateInvestorCrm(r.investorId);
 }
 
-/** Unlinks an investor from a listing. Their NDA / LOI history stays; the tile can be added back later. */
-export async function removeInterest(f: FormData) {
+/**
+ * "Remove from listing", from the investor's CRM record or the listing's Investor Access table: revokes their access
+ * to the teaser and takes their tile off the board. Their NDA / LOI history stays (as declined).
+ */
+export async function removeInvestorFromListing(f: FormData) {
   const admin = await requireAdmin();
-  const row = await db.investorInterest.delete({ where: { id: String(f.get("id")) }, include: { project: { select: { code: true } } } });
-  await db.activity.create({ data: { investorId: row.investorId, projectId: row.projectId, kind: "SYSTEM", body: `Removed from ${row.project.code} on the Investor CRM board.`, by: admin.name } });
-  revalidateInvestorCrm(row.investorId);
+  const investorId = String(f.get("investorId") ?? ""), projectId = String(f.get("projectId") ?? "");
+  if (!investorId || !projectId) throw new Error("Pick an investor and a listing.");
+  await removeFromListing(investorId, projectId, admin.name);
+  revalidateInvestorCrm(investorId);
+  revalidatePath(`/admin/projects/${projectId}`);
+  revalidatePath(`/marketplace/${projectId}`);
+  revalidatePath("/admin/lois");
+  revalidatePath("/portal");
 }
 
 // ---------- Timeline ----------

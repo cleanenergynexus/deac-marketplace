@@ -41,15 +41,6 @@ export function advanceStage(stages: readonly PipelineStage[], current: string |
   return next > cur ? target : current!;
 }
 
-/** What an existing NDA / LOI / diligence / intake history says about how far an investor got on a listing. */
-export function stepFromHistory(h: { nda?: string | null; loi?: string | null; diligence?: string | null; intake?: boolean }): InterestStep {
-  if (h.diligence === "APPROVED") return "DILIGENCE";
-  if (h.loi === "APPROVED") return "LOI_APPROVED";
-  if (h.loi === "PENDING") return "LOI";
-  if (h.nda === "APPROVED" || h.nda === "PENDING") return "NDA";
-  return h.intake ? "INTAKE" : "ADDED";
-}
-
 type Mandate = { preferredStates: string; preferredRegions: string; dealTypes: string; facilityTypes: string; mwMin: number | null; mwMax: number | null };
 type Listing = { state: string; country: string; dealType: string; facilityType: string; mw: number };
 
@@ -81,4 +72,9 @@ export function accessForColumn(stages: readonly PipelineStage[], stage: string)
   if (reached(STEP_STAGE.LOI_APPROVED)) return "LOI";
   if (reached(STEP_STAGE.NDA)) return "NDA";
   return null;
+}
+
+/** The "Are you sure?" text for Remove from listing (CRM record and the listing's Investor Access table). */
+export function removeMessage(inv: { name: string; ndaSigned: boolean }, code: string) {
+  return `Remove ${inv.name} from ${code}? Their access goes back to the teaser, any pending or approved NDA, LOI and diligence steps are declined, and the Investor CRM tile is removed. Their history stays.${inv.ndaSigned ? ` ${inv.name} has a master NDA on file, which still opens NDA-level details on every listing; untick it on their record to close those too.` : ""}`;
 }

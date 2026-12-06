@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STEP_STAGE, accessForColumn, advanceStage, firmKey, fitsMandate, stepFromHistory } from "./investor-crm";
+import { STEP_STAGE, accessForColumn, advanceStage, firmKey, fitsMandate } from "./investor-crm";
 import { DEFAULT_INVESTOR_PIPELINE, normalizePipeline, parsePipeline } from "./pipeline";
 import { INVESTOR_PIPELINE_STAGES } from "./constants";
 
@@ -25,15 +25,6 @@ test("marketplace steps only move tiles forward", () => {
   assert.equal(advanceStage(custom, "B", "NDA_SIGNED"), "B");
   // Tile whose column was removed is placed again.
   assert.equal(advanceStage(custom, "GONE", "B"), "B");
-});
-
-test("existing NDA / LOI history places a tile", () => {
-  assert.equal(stepFromHistory({ nda: "APPROVED", loi: "APPROVED", diligence: "APPROVED" }), "DILIGENCE");
-  assert.equal(stepFromHistory({ nda: "APPROVED", loi: "APPROVED", diligence: "PENDING" }), "LOI_APPROVED");
-  assert.equal(stepFromHistory({ loi: "PENDING" }), "LOI");
-  assert.equal(stepFromHistory({ nda: "PENDING" }), "NDA");
-  assert.equal(stepFromHistory({ loi: "DECLINED", intake: true }), "INTAKE");
-  assert.equal(stepFromHistory({}), "ADDED");
 });
 
 test("mandate fit", () => {

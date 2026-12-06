@@ -7,13 +7,14 @@ import { db } from "@/lib/db";
 import { setInvestorStage, updateInvestor } from "@/app/actions/admin";
 import { RequestInfoButton } from "@/components/RequestInfoButton";
 import { loginLabel, loginTone } from "@/lib/login";
-import { addInterest, removeInterest } from "@/app/actions/investors";
+import { addInterest, removeInvestorFromListing } from "@/app/actions/investors";
 import { ActivityComposer } from "@/components/ActivityComposer";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { GmailRecordSync } from "@/components/GmailPanel";
 import { getGmailAccount } from "@/lib/gmail-db";
 import { Avatar, CrmIcon } from "@/components/CrmIcons";
 import { ConfirmButton } from "@/components/ConfirmButton";
+import { removeMessage } from "@/lib/investor-crm";
 import { InvestorForm } from "@/components/InvestorForm";
 import { InvitePanel } from "@/components/InvitePanel";
 import { cancelInvite } from "@/app/actions/invites";
@@ -23,7 +24,7 @@ import { Badge, statusTone } from "@/components/ui";
 import { INVESTOR_STAGES, stageLabel } from "@/lib/constants";
 import { CONTACT_TABS, contactTab, initials } from "@/lib/crm";
 import { fitsMandate, memberTone } from "@/lib/investor-crm";
-import { ensureFirms, ensureInterests } from "@/lib/investor-crm-db";
+import { ensureFirms } from "@/lib/investor-crm-db";
 import { funnelStages, placeStage } from "@/lib/pipeline";
 import { getInvestorPipeline } from "@/lib/pipeline-db";
 import { num, usd } from "@/lib/format";
@@ -65,7 +66,6 @@ export default async function InvestorRecord({ params, searchParams }: { params:
   const platform = rawTab === "platform";
   const tab = contactTab(rawTab);
   await ensureFirms();
-  await ensureInterests();
   const inv = await db.investor.findUnique({
     where: { id },
     include: {
@@ -265,9 +265,9 @@ export default async function InvestorRecord({ params, searchParams }: { params:
                     </form>
                   ))}
                   <div className="mt-2"><StageSelect interestId={it.id} stage={placeStage(st, it.stage)} stages={st} className="w-full" /></div>
-                  <form action={removeInterest} className="mt-1 text-right">
-                    <input type="hidden" name="id" value={it.id} />
-                    <ConfirmButton message={`Take ${inv.name} off ${it.project.code}? Their NDA and LOI history stays.`} className="text-[11px] text-slate-400 hover:text-red-600">Remove from listing</ConfirmButton>
+                  <form action={removeInvestorFromListing} className="mt-1 text-right">
+                    <input type="hidden" name="investorId" value={inv.id} /><input type="hidden" name="projectId" value={it.projectId} />
+                    <ConfirmButton message={removeMessage(inv, it.project.code)} className="text-[11px] text-slate-400 hover:text-red-600">Remove from listing</ConfirmButton>
                   </form>
                 </li>
               );
