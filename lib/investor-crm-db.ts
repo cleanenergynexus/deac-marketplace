@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getTaskPeople, visibleTaskWhere } from "@/lib/tasks-db";
 import { getInvestorPipeline } from "@/lib/pipeline-db";
 import { funnelStages, pipelineLabel } from "@/lib/pipeline";
-import { STEP_SOURCE, STEP_STAGE, advanceStage, firmKey, stepFromHistory, type InterestStep } from "@/lib/investor-crm";
+import { STEP_SOURCE, STEP_STAGE, advanceStage, firmKey, type InterestStep } from "@/lib/investor-crm";
 
 /** The firm with this name (any case), created if it doesn't exist yet. Empty name = no company. */
 export async function firmIdFor(name: string | null | undefined, investorType?: string | null): Promise<string | null> {
@@ -30,41 +30,6 @@ export async function ensureFirms() {
   for (const group of byKey.values()) {
     const firmId = await firmIdFor(group[0].firm, group.find((i) => i.investorType)?.investorType);
     await db.investor.updateMany({ where: { id: { in: group.map((i) => i.id) } }, data: { firmId } });
-  }
-}
-
-/**
- * Every investor who already has an NDA, LOI, diligence request or intake request on a listing gets a board tile
- * for it, placed by how far they got. Runs on CRM page loads; only creates tiles that are missing.
- */
-export async function ensureInterests() {
-  const [lois, steps, intake, have] = await Promise.all([
-    db.loi.findMany({ select: { investorId: true, projectId: true, status: true } }),
-    db.dealStep.findMany({ select: { investorId: true, projectId: true, step: true, status: true } }),
-    db.analysisRequest.findMany({ select: { investorId: true, projectId: true } }),
-    db.investorInterest.findMany({ select: { investorId: true, projectId: true } }),
-  ]);
-  const key = (x: { investorId: string; projectId: string }) => `${x.investorId}|${x.projectId}`;
-  const exists = new Set(have.map(key));
-  const missing = new Map<string, { investorId: string; projectId: string; nda?: string; loi?: string; diligence?: string; intake?: boolean }>();
-  const at = (x: { investorId: string; projectId: string }) => {
-    const k = key(x);
-    if (exists.has(k)) return null;
-    if (!missing.has(k)) missing.set(k, { investorId: x.investorId, projectId: x.projectId });
-    return missing.get(k)!;
-  };
-  for (const l of lois) { const m = at(l); if (m) m.loi = l.status; }
-  for (const s of steps) { const m = at(s); if (m) m[s.step === "NDA" ? "nda" : "diligence"] = s.status; }
-  for (const r of intake) { const m = at(r); if (m) m.intake = true; }
-  if (!missing.size) return;
-
-  const pipeline = await getInvestorPipeline();
-  const projects = new Map((await db.project.findMany({ where: { id: { in: [...missing.values()].map((m) => m.projectId) } }, select: { id: true, dealType: true } })).map((p) => [p.id, p]));
-  for (const m of missing.values()) {
-    const p = projects.get(m.projectId);
-    if (!p) continue;
-    const step = stepFromHistory(m);
-    await db.investorInterest.create({ data: { investorId: m.investorId, projectId: m.projectId, stage: advanceStage(funnelStages(pipeline, p.dealType), null, STEP_STAGE[step]), source: STEP_SOURCE[step] } }).catch(() => null); // another request may have created it
   }
 }
 
@@ -101,7 +66,6 @@ const LOGGED = ["NOTE", "EMAIL", "CALL", "MEETING", "TASK"];
  */
 export async function loadInvestorCrm() {
   await ensureFirms();
-  await ensureInterests();
   const [me, team] = await Promise.all([requireAdmin(), getTaskPeople()]);
   const [firms, investors, touches, tasks] = await Promise.all([
     db.investorFirm.findMany({ orderBy: { name: "asc" } }),

@@ -26,6 +26,9 @@ import { CommentForm } from "@/components/ListingCollabForms";
 import { listingAgents, listingCollab } from "@/lib/listing-collab-db";
 import { docStage, investorStage, parseDisclosure, SECTIONS, STAGES, STAGE_INFO, type StepStatus } from "@/lib/disclosure";
 import { AiReadinessCard } from "@/components/SalesTeamCards";
+import { ConfirmButton } from "@/components/ConfirmButton";
+import { removeInvestorFromListing } from "@/app/actions/investors";
+import { removeMessage } from "@/lib/investor-crm";
 
 const stageOptions = STAGES.map((s) => ({ value: s, label: `${STAGE_INFO[s].step}${s === "TEASER" ? " (all members)" : ""}` }));
 
@@ -37,7 +40,7 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
   const { id } = await params;
   const { duplicated } = await searchParams;
   const [p, developers, investors, scoring, pipeline] = await Promise.all([
-    db.project.findUnique({ where: { id }, include: { documents: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, dataRoomFolders: { select: { id: true, parentId: true, name: true } }, dataRoomFiles: { select: { id: true, folderId: true, name: true } }, lois: { include: { investor: true } }, dealSteps: { include: { investor: true } }, developer: true } }),
+    db.project.findUnique({ where: { id }, include: { documents: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, dataRoomFolders: { select: { id: true, parentId: true, name: true } }, dataRoomFiles: { select: { id: true, folderId: true, name: true } }, lois: { include: { investor: true } }, dealSteps: { include: { investor: true } }, interests: { include: { investor: true } }, developer: true } }),
     db.developer.findMany({ select: { id: true, company: true }, orderBy: { company: "asc" } }),
     db.investor.findMany({ select: { id: true, name: true, firm: true }, orderBy: { name: "asc" } }),
     getScoring(),
@@ -74,6 +77,10 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
   const row = (inv: Row["investor"]) => engaged.get(inv.id) ?? engaged.set(inv.id, { investor: inv }).get(inv.id)!;
   for (const l of p.lois) Object.assign(row(l.investor), { loi: l.status as StepStatus, amount: l.amount, loiId: l.id });
   for (const d of p.dealSteps) Object.assign(row(d.investor), d.step === "NDA" ? { nda: d.status as StepStatus, ndaId: d.id } : { diligence: d.status as StepStatus, diligenceId: d.id });
+  for (const i of p.interests) row(i.investor); // on the Investor CRM board for this listing, no step yet
+  // An investor removed from the listing (every step declined, no CRM tile) drops off the table; their timeline keeps the record.
+  const onBoard = new Set(p.interests.map((i) => i.investorId));
+  for (const [k, r] of engaged) if (!onBoard.has(k) && [r.nda, r.loi, r.diligence].every((x) => !x || x === "DECLINED")) engaged.delete(k);
 
   // Pre-fill the calculator from listing data when it hasn't been scored yet.
   const assetMap: Record<string, string> = { "Powered Land": "Powered Land", "Powered Shell": "Powered Shell", "Mining Facility": "Mining Facility", "Industrial Conversion": "Industrial Conversion", "Old Data Center": "Old Data Center" };
@@ -138,7 +145,7 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
 
       <Section title="Investor Access" action={<Link href="/admin/lois" className="text-sm text-brand-600">Review queue</Link>}>
         {engaged.size ? (
-          <table className="w-full"><thead><tr><th className="th">Investor</th><th className="th">Stage</th><th className="th">NDA</th><th className="th">LOI</th><th className="th">Diligence</th></tr></thead>
+          <table className="w-full"><thead><tr><th className="th">Investor</th><th className="th">Stage</th><th className="th">NDA</th><th className="th">LOI</th><th className="th">Diligence</th><th className="th"></th></tr></thead>
             <tbody className="divide-y divide-slate-100">{[...engaged.values()].map((r) => {
               const st = investorStage({ masterNda: r.investor.ndaSigned, ...r });
               return (
@@ -148,10 +155,11 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
                   <td className="td">{r.nda ? <Badge tone={statusTone(r.nda)}>{r.nda}</Badge> : r.investor.ndaSigned ? <span className="text-xs text-slate-500">Master NDA</span> : "—"}{r.nda === "PENDING" && r.ndaId && <Confirm id={r.ndaId} />}</td>
                   <td className="td">{r.loi ? <><Badge tone={statusTone(r.loi)}>{r.loi}</Badge> <span className="text-xs">{usd(r.amount)}</span></> : "—"}{r.loi === "PENDING" && r.loiId && <Confirm id={r.loiId} loi />}</td>
                   <td className="td">{r.diligence ? <Badge tone={statusTone(r.diligence)}>{r.diligence}</Badge> : "—"}{r.diligence === "PENDING" && r.diligenceId && <Confirm id={r.diligenceId} />}</td>
+                  <td className="td text-right"><form action={removeInvestorFromListing}><input type="hidden" name="investorId" value={r.investor.id} /><input type="hidden" name="projectId" value={p.id} /><ConfirmButton message={removeMessage(r.investor, p.code)} className="text-xs text-slate-400 hover:text-red-600">Remove</ConfirmButton></form></td>
                 </tr>
               );
             })}</tbody></table>
-        ) : <p className="text-sm text-slate-500">No investor has signed an NDA or sent an LOI yet.</p>}
+        ) : <p className="text-sm text-slate-500">No investor is on this listing yet.</p>}
         <form action={grantStage} className="mt-4 grid items-end gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
           <input type="hidden" name="projectId" value={p.id} />
           <Field label="Set access for investor" className="sm:col-span-2"><Select name="investorId" required placeholder="Choose investor…" options={investors.map((i) => ({ value: i.id, label: `${i.name}${i.firm ? ` (${i.firm})` : ""}` }))} /></Field>

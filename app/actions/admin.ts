@@ -17,12 +17,13 @@ import { marketMatches, marketsOverlap } from "@/lib/regions";
 import { parseDocRows, planDocChanges } from "@/lib/documents";
 import { fileUrl } from "@/lib/dataroom";
 import { deleteStored } from "@/lib/storage";
-import { isStage, SECTIONS, STAGE_INFO, stageRank, type Stage } from "@/lib/disclosure";
+import { isStage, SECTIONS } from "@/lib/disclosure";
 import { allStages, funnelStages, normalizePipeline, pipelineLabel, placeStage, projectStage, type PipelineConfig } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
 import { normalizePhone, phoneFromForm } from "@/lib/phone";
 import { addressFromForm } from "@/lib/address";
 import { firmIdFor, touchInterest } from "@/lib/investor-crm-db";
+import { setListingAccess } from "@/lib/access-db";
 import { importedValuation, projectData } from "@/lib/project-form";
 import { referrerFromForm } from "@/lib/agents-db";
 import { dataRoomProjectId, syncLinkedListings } from "@/lib/listing-links-db";
@@ -401,18 +402,7 @@ export async function grantStage(f: FormData) {
   const investorId = String(f.get("investorId"));
   const target = String(f.get("stage"));
   if (!isStage(target) || !investorId) return;
-  const now = new Date();
-  const want = (step: Stage) => (stageRank(step) <= stageRank(target) ? "APPROVED" : null);
-  for (const step of ["NDA", "DILIGENCE"] as const) {
-    const where = { projectId_investorId_step: { projectId, investorId, step } };
-    const status = want(step);
-    if (status) await db.dealStep.upsert({ where, create: { projectId, investorId, step, status, reviewedAt: now, signerName: `Confirmed by ${admin.name}` }, update: { status, reviewedAt: now } });
-    else await db.dealStep.updateMany({ where: { projectId, investorId, step, status: "APPROVED" }, data: { status: "DECLINED", reviewedAt: now } });
-  }
-  if (want("LOI")) await db.loi.upsert({ where: { projectId_investorId: { projectId, investorId } }, create: { projectId, investorId, status: "APPROVED", reviewedAt: now }, update: { status: "APPROVED", reviewedAt: now } });
-  else await db.loi.updateMany({ where: { projectId, investorId, status: "APPROVED" }, data: { status: "DECLINED", reviewedAt: now } });
-  const p = await db.project.findUnique({ where: { id: projectId } });
-  await db.activity.create({ data: { investorId, projectId, kind: "SYSTEM", by: admin.name, body: `Access to ${p?.code} set to ${STAGE_INFO[target].label}.` } });
+  await setListingAccess(investorId, projectId, target, admin.name);
   await touchInterest(investorId, projectId, target === "DILIGENCE" ? "DILIGENCE" : target === "LOI" ? "LOI_APPROVED" : target === "NDA" ? "NDA" : "ADDED", admin.name);
   revalidatePath("/admin/investors", "layout");
   revalidatePath(`/admin/projects/${projectId}`);

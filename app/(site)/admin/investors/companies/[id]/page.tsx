@@ -11,7 +11,7 @@ import { Badge, PageHeader, Section, statusTone } from "@/components/ui";
 import { INVESTOR_STAGES, dealTypeLabel, stageLabel } from "@/lib/constants";
 import { ago, initials } from "@/lib/crm";
 import { memberTone } from "@/lib/investor-crm";
-import { ensureFirms, ensureInterests } from "@/lib/investor-crm-db";
+import { ensureFirms } from "@/lib/investor-crm-db";
 import { funnelStages, placeStage } from "@/lib/pipeline";
 import { getInvestorPipeline } from "@/lib/pipeline-db";
 import { formatPhone } from "@/lib/phone";
@@ -26,7 +26,6 @@ export const dynamic = "force-dynamic";
 export default async function InvestorCompany({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await ensureFirms();
-  await ensureInterests();
   const [me, team, pipeline] = await Promise.all([requireAdmin(), getTaskPeople(), getInvestorPipeline()]);
   const firm = await db.investorFirm.findUnique({
     where: { id },
