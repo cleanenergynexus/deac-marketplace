@@ -75,6 +75,6 @@ export function accessForColumn(stages: readonly PipelineStage[], stage: string)
 }
 
 /** The "Are you sure?" text for Remove from listing (CRM record and the listing's Investor Access table). */
-export function removeMessage(inv: { name: string; ndaSigned: boolean }, code: string) {
-  return `Remove ${inv.name} from ${code}? Their access goes back to the teaser, any pending or approved NDA, LOI and diligence steps are declined, and the Investor CRM tile is removed. Their history stays.${inv.ndaSigned ? ` ${inv.name} has a master NDA on file, which still opens NDA-level details on every listing; untick it on their record to close those too.` : ""}`;
+export function removeMessage(inv: { name: string; ndaSignedAt: Date | null }, code: string) {
+  return `Remove ${inv.name} from ${code}? Their access goes back to the teaser, any pending or approved NDA, LOI and diligence steps are declined, and the Investor CRM tile is removed. Their history stays.${inv.ndaSignedAt ? ` ${inv.name} has a master NDA on file, which still opens NDA-level details on every listing; clear its date on their record to close those too.` : ""}`;
 }

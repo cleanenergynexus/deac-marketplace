@@ -4,13 +4,17 @@ import { reviewDealStep, reviewLoi } from "@/app/actions/admin";
 import { Badge, PageHeader, Empty, Section, statusTone } from "@/components/ui";
 import { usd, date } from "@/lib/format";
 import { RequestInfoButton } from "@/components/RequestInfoButton";
+import { NdaExpiryEditor } from "@/components/NdaExpiryEditor";
+import { listNdas } from "@/lib/nda-db";
+import { NDA_KIND_LABEL, NDA_TERM_YEARS, RENEWAL_NOTICE_DAYS, dayString, ndaRefString, renewalLabel, renewalTone } from "@/lib/nda";
 
 export const dynamic = "force-dynamic";
 
 export default async function Lois() {
-  const [lois, steps] = await Promise.all([
+  const [lois, steps, ndaTerms] = await Promise.all([
     db.loi.findMany({ include: { investor: true, project: true }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] }),
     db.dealStep.findMany({ include: { investor: { include: { user: { select: { role: true, status: true } } } }, project: true }, orderBy: [{ status: "desc" }, { createdAt: "desc" }] }),
+    listNdas(),
   ]);
   const ndas = steps.filter((d) => d.step === "NDA");
   const diligence = steps.filter((d) => d.step === "DILIGENCE");
@@ -23,6 +27,24 @@ export default async function Lois() {
   return (
     <div className="space-y-6">
       <PageHeader title="NDAs, LOIs & Diligence" subtitle="Each confirmation opens more of the listing and data room for that investor, and emails them. Set what each stage shows on the listing's admin page." />
+
+      <Section title="NDA Renewals" id="renewals">
+        {ndaTerms.length ? (
+          <div className="overflow-x-auto"><table className="w-full">
+            <thead className="border-b border-slate-200"><tr><th className="th">Signed by</th><th className="th">NDA</th><th className="th">Signed</th><th className="th">Renewal date</th><th className="th">Status</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">{ndaTerms.map((n) => (
+              <tr key={ndaRefString(n.ref)}>
+                <td className="td">{n.href ? <Link href={n.href} className="font-medium text-brand-600">{n.who}</Link> : <span className="font-medium">{n.who}</span>}<div className="text-xs text-slate-500">{n.company}</div></td>
+                <td className="td text-sm">{NDA_KIND_LABEL[n.ref.kind]}{n.listing && <> · <Link href={`/admin/projects/${n.listing.id}`} className="text-brand-600">{n.listing.code}</Link></>}</td>
+                <td className="td text-xs">{date(n.signedAt)}</td>
+                <td className="td text-sm">{date(n.expiresAt)}{n.overridden && <span className="ml-1 text-[11px] text-slate-500">(set by the team)</span>}<div><NdaExpiryEditor ndaRef={ndaRefString(n.ref)} value={dayString(n.expiresAt)} signedOn={dayString(n.signedAt)} /></div></td>
+                <td className="td"><Badge tone={renewalTone(n.renewal)}>{renewalLabel(n.renewal)}</Badge></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        ) : <Empty>No signed NDAs yet.</Empty>}
+        <p className="mt-3 text-xs text-slate-500">Every signed NDA is due for renewal {NDA_TERM_YEARS} year after it was signed unless you change the date. The Admin team gets a task and an email {RENEWAL_NOTICE_DAYS} days ahead and again on the date. An expired NDA doesn&apos;t change anyone&apos;s access: renew it (a new signature resets the date) or change their access on the listing.</p>
+      </Section>
 
       <Section title="1 · NDAs">
         {ndas.length ? (
@@ -55,7 +77,7 @@ export default async function Lois() {
             <thead className="border-b border-slate-200"><tr><th className="th">Investor</th><th className="th">Project</th><th className="th">Amount</th><th className="th">Structure</th><th className="th">Message</th><th className="th">Date</th><th className="th">Status</th><th className="th"></th></tr></thead>
             <tbody className="divide-y divide-slate-100">{lois.map((l) => (
               <tr key={l.id}>
-                <td className="td"><Link href={`/admin/investors/${l.investorId}`} className="font-medium text-brand-600">{l.investor.name}</Link><div className="text-xs text-slate-500">{l.investor.firm}{l.investor.ndaSigned ? " · master NDA ✓" : ""}</div></td>
+                <td className="td"><Link href={`/admin/investors/${l.investorId}`} className="font-medium text-brand-600">{l.investor.name}</Link><div className="text-xs text-slate-500">{l.investor.firm}{l.investor.ndaSignedAt ? " · master NDA ✓" : ""}</div></td>
                 <td className="td"><Link href={`/admin/projects/${l.projectId}`} className="text-brand-600">{l.project.code}</Link></td>
                 <td className="td">{usd(l.amount)}</td>
                 <td className="td text-sm">{l.structure}<div className="text-xs text-slate-500">{l.timeline}</div></td>

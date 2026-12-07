@@ -147,12 +147,12 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
         {engaged.size ? (
           <table className="w-full"><thead><tr><th className="th">Investor</th><th className="th">Stage</th><th className="th">NDA</th><th className="th">LOI</th><th className="th">Diligence</th><th className="th"></th></tr></thead>
             <tbody className="divide-y divide-slate-100">{[...engaged.values()].map((r) => {
-              const st = investorStage({ masterNda: r.investor.ndaSigned, ...r });
+              const st = investorStage({ masterNda: !!r.investor.ndaSignedAt, ...r });
               return (
                 <tr key={r.investor.id}>
                   <td className="td"><Link href={`/admin/investors/${r.investor.id}`} className="text-brand-600">{r.investor.name}</Link><div className="text-xs text-slate-500">{r.investor.firm}</div></td>
                   <td className="td"><Badge tone={st === "TEASER" ? "slate" : "green"}>{STAGE_INFO[st].label}</Badge></td>
-                  <td className="td">{r.nda ? <Badge tone={statusTone(r.nda)}>{r.nda}</Badge> : r.investor.ndaSigned ? <span className="text-xs text-slate-500">Master NDA</span> : "—"}{r.nda === "PENDING" && r.ndaId && <Confirm id={r.ndaId} />}</td>
+                  <td className="td">{r.nda ? <Badge tone={statusTone(r.nda)}>{r.nda}</Badge> : r.investor.ndaSignedAt ? <span className="text-xs text-slate-500">Master NDA</span> : "—"}{r.nda === "PENDING" && r.ndaId && <Confirm id={r.ndaId} />}</td>
                   <td className="td">{r.loi ? <><Badge tone={statusTone(r.loi)}>{r.loi}</Badge> <span className="text-xs">{usd(r.amount)}</span></> : "—"}{r.loi === "PENDING" && r.loiId && <Confirm id={r.loiId} loi />}</td>
                   <td className="td">{r.diligence ? <Badge tone={statusTone(r.diligence)}>{r.diligence}</Badge> : "—"}{r.diligence === "PENDING" && r.diligenceId && <Confirm id={r.diligenceId} />}</td>
                   <td className="td text-right"><form action={removeInvestorFromListing}><input type="hidden" name="investorId" value={r.investor.id} /><input type="hidden" name="projectId" value={p.id} /><ConfirmButton message={removeMessage(r.investor, p.code)} className="text-xs text-slate-400 hover:text-red-600">Remove</ConfirmButton></form></td>
