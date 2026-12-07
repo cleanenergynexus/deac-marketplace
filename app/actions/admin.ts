@@ -29,6 +29,7 @@ import { referrerFromForm } from "@/lib/agents-db";
 import { dataRoomProjectId, syncLinkedListings } from "@/lib/listing-links-db";
 import { dealShort, groupRootId } from "@/lib/listing-links";
 import { DEAL_TYPES } from "@/lib/constants";
+import { masterNdaChange, parseDay } from "@/lib/nda";
 import { startSprint } from "@/lib/sprints-db";
 
 const csvList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
@@ -60,7 +61,6 @@ function investorData(f: FormData) {
     dealTypes: list(f, "dealTypes"),
     facilityTypes: list(f, "facilityTypes"),
     accredited: f.get("accredited") === "on",
-    ndaSigned: f.get("ndaSigned") === "on",
     source: s(f, "source"),
     tags: s(f, "tags") ?? "",
     owner: s(f, "owner"),
@@ -80,7 +80,7 @@ export async function createInvestor(f: FormData) {
   const email = s(f, "email")!.toLowerCase();
   if (await db.investor.count({ where: { email } })) throw new Error("An investor with that email is already in the CRM.");
   const data = await withFirm(investorData(f));
-  const inv = await db.investor.create({ data: { email, stage: s(f, "stage") ?? "PROSPECT", ...data, owner: data.owner ?? admin.name, referredById: await referrerFromForm(f) } });
+  const inv = await db.investor.create({ data: { email, stage: s(f, "stage") ?? "PROSPECT", ...data, ...masterNdaChange(null, parseDay(f.get("ndaSignedAt"))), owner: data.owner ?? admin.name, referredById: await referrerFromForm(f) } });
   // Added from a listing's board: link them to it straight away.
   const projectId = s(f, "projectId");
   if (projectId) await touchInterest(inv.id, projectId, "ADDED", admin.name);
@@ -91,7 +91,7 @@ export async function createInvestor(f: FormData) {
 export async function updateInvestor(f: FormData) {
   const admin = await requireAdmin();
   const id = String(f.get("id"));
-  const inv = await db.investor.findUnique({ where: { id }, select: { email: true } });
+  const inv = await db.investor.findUnique({ where: { id }, select: { email: true, ndaSignedAt: true } });
   if (!inv) return;
   // Email can be corrected (e.g. a typo from a referral agent). Their marketplace login moves with it.
   const email = s(f, "email")?.toLowerCase() ?? inv.email;
@@ -103,7 +103,7 @@ export async function updateInvestor(f: FormData) {
     if (await db.user.count({ where: { email, OR: [{ investorId: null }, { investorId: { not: id } }] } })) back("login");
   }
   await db.$transaction([
-    db.investor.update({ where: { id }, data: { ...(await withFirm(investorData(f))), email, referredById: await referrerFromForm(f) } }),
+    db.investor.update({ where: { id }, data: { ...(await withFirm(investorData(f))), ...masterNdaChange(inv.ndaSignedAt, parseDay(f.get("ndaSignedAt"))), email, referredById: await referrerFromForm(f) } }),
     ...(changed ? [
       db.user.updateMany({ where: { investorId: id }, data: { email } }),
       db.activity.create({ data: { investorId: id, kind: "SYSTEM", by: admin.name, body: `Email changed from ${inv.email} to ${email} by ${admin.name}.` } }),

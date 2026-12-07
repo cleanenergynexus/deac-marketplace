@@ -4,6 +4,7 @@ import { Checks } from "@/components/Checks";
 import { DEAL_TYPES, FACILITY_TYPES, INVESTOR_STAGES, INVESTOR_TYPES } from "@/lib/constants";
 import { MarketPicker } from "@/components/MarketPicker";
 import { csv } from "@/lib/format";
+import { NDA_TERM_YEARS, dayString } from "@/lib/nda";
 import { SaveButton } from "@/components/SaveButton";
 import { MoneyInput } from "@/components/MoneyInput";
 import { PhoneInput } from "@/components/PhoneInput";
@@ -52,8 +53,11 @@ export function InvestorForm({ inv, action, firms = [], firm, projectId, agents,
       <Field label="Notes"><textarea name="notes" rows={3} defaultValue={inv?.notes ?? ""} className="input" /></Field>
       <div className="flex gap-6 text-sm">
         <label className="flex items-center gap-2"><input type="checkbox" name="accredited" defaultChecked={inv?.accredited} /> Accredited / QIB</label>
-        <label className="flex items-center gap-2"><input type="checkbox" name="ndaSigned" defaultChecked={inv?.ndaSigned} /> Master NDA on file (opens NDA access on every listing)</label>
       </div>
+      <Field label="Master NDA signed on">
+        <input type="date" name="ndaSignedAt" defaultValue={inv?.ndaSignedAt ? dayString(inv.ndaSignedAt) : ""} className="input sm:w-56" />
+        <p className="mt-1 text-xs text-slate-500">Leave blank when there&apos;s no master NDA. A master NDA opens NDA access on every listing. It&apos;s due for renewal {NDA_TERM_YEARS} year after signing; change the date in NDAs &amp; LOIs → NDA Renewals.</p>
+      </Field>
       {inv ? <SaveButton label="Save changes" /> : <button className="btn">Create investor</button>}
     </form>
   );

@@ -97,7 +97,7 @@ export async function requireMember() {
  * Where an investor stands on one listing. Admins see everything. Referral agents see every live listing at the
  * Teaser level, and everything on listings they originated (projects of developers they brought in, see lib/agents.ts).
  */
-export async function listingAccess(projectId: string, u: { id?: string; role: string; investorId: string | null; investor?: { ndaSigned: boolean } | null }) {
+export async function listingAccess(projectId: string, u: { id?: string; role: string; investorId: string | null; investor?: { ndaSignedAt: Date | null } | null }) {
   if (u.role === "AGENT" && u.id) {
     const originated = await isOriginator(u.id, projectId);
     return { stage: (originated ? "DILIGENCE" : "TEASER") as Stage, nda: undefined, loi: null, diligence: undefined, masterNda: false, originated };
@@ -112,7 +112,7 @@ export async function listingAccess(projectId: string, u: { id?: string; role: s
   ]);
   const nda = steps.find((x) => x.step === "NDA");
   const diligence = steps.find((x) => x.step === "DILIGENCE");
-  const masterNda = !!u.investor?.ndaSigned;
+  const masterNda = !!u.investor?.ndaSignedAt;
   const stage = investorStage({ masterNda, nda: nda?.status as StepStatus | undefined, loi: loi?.status as StepStatus | undefined, diligence: diligence?.status as StepStatus | undefined });
   return { stage, nda, loi, diligence, masterNda };
 }

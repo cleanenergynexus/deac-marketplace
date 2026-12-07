@@ -2,6 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { after } from "next/server";
 import { checkSupportInboxQuietly } from "@/lib/support-db";
+import { RENEWALS_PATH, checkNdaRenewalsQuietly, ndasNeedingRenewal } from "@/lib/nda-db";
+import { ndaRefString, renewalLabel } from "@/lib/nda";
 import { PageHeader, Stat, Section, Badge, statusTone } from "@/components/ui";
 import { DEAL_TYPES, INVESTOR_STAGES } from "@/lib/constants";
 import { funnelKey, funnelStages, placeStage, projectStage } from "@/lib/pipeline";
@@ -16,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminHome() {
   const [me, team] = await Promise.all([requireAdmin(), getTaskPeople()]);
   after(checkSupportInboxQuietly); // new support emails become tasks (throttled, after the page is sent)
+  after(checkNdaRenewalsQuietly); // NDA renewal notices owed (each sent once), besides the daily cron
   const [investors, developers, projects, lois, activity, pendingAccess, pipeline, interests, investorPipeline] = await Promise.all([
     db.investor.groupBy({ by: ["stage"], _count: true }),
     db.developer.findMany({ select: { stage: true, projects: { select: { dealType: true, pipelineStage: true } } } }),
@@ -28,6 +31,8 @@ export default async function AdminHome() {
     getInvestorPipeline(),
   ]);
   const pendingAgents = await db.agentApplication.count({ where: { status: "PENDING" } });
+  const renewals = await ndasNeedingRenewal();
+  const expired = renewals.filter((n) => n.renewal.phase === "EXPIRED").length;
   const recentlySigned = await db.signatureRequest.findMany({ where: { status: { in: ["SIGNED", "DECLINED"] }, source: "ESIGN", updatedAt: { gte: new Date(Date.now() - 7 * 86_400_000) } }, select: { id: true, title: true, status: true, signerName: true }, orderBy: { updatedAt: "desc" }, take: 5 });
   const myTasks = await db.activity.findMany({ where: { kind: "TASK", assigneeId: me.id, doneAt: null }, select: { dueAt: true, doneAt: true } });
   const myOverdue = myTasks.filter((t) => taskState(t) === "overdue").length;
@@ -64,6 +69,17 @@ export default async function AdminHome() {
           </div>
           <ul className="mt-2 space-y-1">{recentlySigned.map((d) => (
             <li key={d.id}><Link href={`/admin/signatures/${d.id}`} className="hover:underline">{d.signerName} {d.status === "SIGNED" ? "signed" : <span className="text-red-700">declined</span>} &ldquo;{d.title}&rdquo;</Link></li>
+          ))}</ul>
+        </div>
+      )}
+      {renewals.length > 0 && (
+        <div className={`rounded-lg p-4 text-sm ${expired ? "bg-red-50 text-red-900" : "bg-amber-50 text-amber-900"}`}>
+          <div className="flex items-center justify-between gap-3">
+            <b>{expired ? `${expired} NDA${expired === 1 ? "" : "s"} expired` : ""}{expired && renewals.length > expired ? " · " : ""}{renewals.length > expired ? `${renewals.length - expired} NDA${renewals.length - expired === 1 ? "" : "s"} due for renewal` : ""}</b>
+            <Link href={RENEWALS_PATH} className="font-semibold">NDA Renewals →</Link>
+          </div>
+          <ul className="mt-2 space-y-1">{renewals.slice(0, 5).map((n) => (
+            <li key={ndaRefString(n.ref)}>{n.href ? <Link href={n.href} className="hover:underline">{n.who}</Link> : n.who}{n.listing ? ` · ${n.listing.code}` : n.ref.kind === "MASTER" ? " · master NDA" : ""}: {renewalLabel(n.renewal)} ({date(n.expiresAt)})</li>
           ))}</ul>
         </div>
       )}
