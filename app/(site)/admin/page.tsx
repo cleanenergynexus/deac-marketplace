@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fundingDollars } from "@/lib/funding";
 import { db } from "@/lib/db";
 import { after } from "next/server";
 import { checkSupportInboxQuietly } from "@/lib/support-db";
@@ -77,7 +78,7 @@ export default async function AdminHome() {
         <Stat label="Approved investors" value={members} sub={`${count(investors, "APPLIED")} applications waiting`} />
         <Stat label="Live listings" value={live.length} sub={`${projects.length - live.length} drafts`} />
         <Stat label="Live MW" value={num(live.reduce((a, p) => a + p.mw, 0))} />
-        <Stat label="Capital sought" value={usd(live.reduce((a, p) => a + p.fundingNeeded, 0))} />
+        <Stat label="Capital sought" value={usd(live.reduce((a, p) => a + fundingDollars(p.fundingNeeded), 0))} />
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <Section title="Investor Pipeline">

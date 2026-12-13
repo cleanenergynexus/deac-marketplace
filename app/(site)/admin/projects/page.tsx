@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { fundingLabel } from "@/lib/funding";
 import { placeShort } from "@/lib/location";
 import { db } from "@/lib/db";
 import { Badge, PageHeader, Empty, statusTone } from "@/components/ui";
 import { dealTypeLabel } from "@/lib/constants";
-import { usd, num } from "@/lib/format";
+import { num } from "@/lib/format";
 import { recommendation } from "@/lib/valuation";
 import { getScoring } from "@/lib/scoring-db";
 
@@ -27,7 +28,7 @@ export default async function Projects({ searchParams }: { searchParams: Promise
                 <td className="td text-sm">{p.developer.company}</td>
                 <td className="td">{num(p.mw, 1)}</td>
                 <td className="td text-xs">{p.facilityType}</td>
-                <td className="td">{usd(p.fundingNeeded)}</td>
+                <td className="td">{fundingLabel(p.fundingNeeded)}</td>
                 <td className="td">{p.valueScore != null ? <Badge tone={recommendation(p.valueScore, scoring).tone}>{p.valueScore} {recommendation(p.valueScore, scoring).label}</Badge> : <span className="text-xs text-slate-400">unscored</span>}</td>
                 <td className="td">{p._count.lois}</td>
                 <td className="td"><Badge tone={statusTone(p.visibility)}>{p.visibility}</Badge></td>

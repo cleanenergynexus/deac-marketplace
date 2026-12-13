@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fundingLabel } from "@/lib/funding";
 import { Badge, Empty, PageHeader, statusTone } from "@/components/ui";
 import { StageSelect } from "@/components/StageSelect";
 import { ProjectContactSelect } from "@/components/ProjectContactSelect";
@@ -7,7 +8,7 @@ import { projectContactId } from "@/lib/crm";
 import { DEAL_TYPES, dealTypeLabel } from "@/lib/constants";
 import { FUNNEL_KEYS, allStages, funnelKey, funnelStages, pipelineLabel, projectStage } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
-import { num, usd } from "@/lib/format";
+import { num } from "@/lib/format";
 import { recommendation } from "@/lib/valuation";
 import { getScoring } from "@/lib/scoring-db";
 
@@ -52,7 +53,7 @@ export default async function CrmProjects({ searchParams }: { searchParams: Prom
                   <td className="td"><ProjectContactSelect projectId={p.id} contactId={contactId} contacts={d.contacts} className="min-w-36" /></td>
                   <td className="td"><StageSelect projectId={p.id} stage={stage} stages={funnelStages(pipeline, p.dealType)} className="min-w-36" /></td>
                   <td className="td">{num(p.mw)}</td>
-                  <td className="td">{usd(p.fundingNeeded)}</td>
+                  <td className="td">{fundingLabel(p.fundingNeeded)}</td>
                   <td className="td">{p.valueScore != null ? <Badge tone={recommendation(p.valueScore, scoring).tone}>{p.valueScore} · {recommendation(p.valueScore, scoring).label}</Badge> : <Link href={`/admin/projects/${p.id}#valuation`} className="text-xs text-brand-600">Score it</Link>}</td>
                   <td className="td"><Badge tone={statusTone(p.visibility)}>{p.visibility}</Badge></td>
                 </tr>

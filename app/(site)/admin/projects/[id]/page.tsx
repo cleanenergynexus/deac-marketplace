@@ -29,6 +29,7 @@ import { AiReadinessCard } from "@/components/SalesTeamCards";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { removeInvestorFromListing } from "@/app/actions/investors";
 import { removeMessage } from "@/lib/investor-crm";
+import { fundingDollars } from "@/lib/funding";
 
 const stageOptions = STAGES.map((s) => ({ value: s, label: `${STAGE_INFO[s].step}${s === "TEASER" ? " (all members)" : ""}` }));
 
@@ -91,7 +92,7 @@ export default async function ProjectAdmin({ params, searchParams }: { params: P
     powerStatus: p.powerStatus ?? DEFAULT_INPUTS.powerStatus,
     monthsToPower: p.monthsToPower ?? DEFAULT_INPUTS.monthsToPower,
     powerRateCents: p.powerRateCents ?? DEFAULT_INPUTS.powerRateCents,
-    askingPrice: p.dealType === "SALE" ? p.fundingNeeded : 0,
+    askingPrice: p.dealType === "SALE" ? fundingDollars(p.fundingNeeded) : 0,
   };
   const save = async (inputs: ValuationInputs) => { "use server"; return saveValuation(id, inputs); };
 

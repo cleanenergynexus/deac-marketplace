@@ -69,6 +69,13 @@ test("drops values outside the allowed choices", () => {
   assert.deepEqual(r.blank, ["country", "facilityType"]);
 });
 
+test("a document that invites offers imports as Seeking Bid", () => {
+  const r = toImportResult({ ...pittsburgh, dealType: "SALE", fundingNeeded: -2 }, []);
+  assert.equal(r.listing.fundingNeeded, "SEEKING_BID");
+  assert.equal(r.valuation.askingPrice, undefined);
+  assert.ok(!r.blank.includes("fundingNeeded"));
+});
+
 test("reads locations outside the US, and US states by name", () => {
   const es = toImportResult({ ...pittsburgh, country: "es", state: "Comunidad de Madrid", county: "", city: "Alcobendas" }, []);
   assert.deepEqual([es.listing.country, es.listing.state, es.listing.city], ["ES", "Comunidad de Madrid", "Alcobendas"]);

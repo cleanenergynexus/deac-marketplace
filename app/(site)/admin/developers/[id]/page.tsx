@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fundingLabel } from "@/lib/funding";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { addTeamMember, deleteTeamMember, setDeveloperStage, updateDeveloper } from "@/app/actions/admin";
@@ -14,7 +15,6 @@ import { Badge, Field, PageHeader, Section, statusTone } from "@/components/ui";
 import { StageSelect } from "@/components/StageSelect";
 import { allStages, funnelStages, projectStage } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
-import { usd } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { addressLines, hasAddress, mapsHref, shortPlace } from "@/lib/address";
 import { recommendation } from "@/lib/valuation";
@@ -78,7 +78,7 @@ export default async function DeveloperDetail({ params }: { params: Promise<{ id
             {!dev.projects.length ? <p className="text-sm text-slate-500">No projects yet. Add one by entering the details or importing a teaser or offering memo.</p> : (
             <div className="overflow-x-auto"><table className="w-full"><thead><tr><th className="th">Code</th><th className="th">Project</th><th className="th">Contact</th><th className="th">CRM stage</th><th className="th">MW</th><th className="th">Raise</th><th className="th">Score</th><th className="th">Visibility</th></tr></thead>
               <tbody className="divide-y divide-slate-100">{dev.projects.map((p) => (
-                <tr key={p.id}><td className="td whitespace-nowrap font-mono text-xs">{p.code}</td><td className="td min-w-48"><Link href={`/admin/projects/${p.id}`} className="text-brand-600">{p.title}</Link></td><td className="td"><ProjectContactSelect projectId={p.id} contactId={projectContactId(p, dev.contacts)} contacts={dev.contacts} className="min-w-36" /></td><td className="td"><StageSelect projectId={p.id} stage={projectStage(pipeline, p, dev.stage)} stages={funnelStages(pipeline, p.dealType)} className="min-w-36" /></td><td className="td">{p.mw}</td><td className="td">{usd(p.fundingNeeded)}</td>
+                <tr key={p.id}><td className="td whitespace-nowrap font-mono text-xs">{p.code}</td><td className="td min-w-48"><Link href={`/admin/projects/${p.id}`} className="text-brand-600">{p.title}</Link></td><td className="td"><ProjectContactSelect projectId={p.id} contactId={projectContactId(p, dev.contacts)} contacts={dev.contacts} className="min-w-36" /></td><td className="td"><StageSelect projectId={p.id} stage={projectStage(pipeline, p, dev.stage)} stages={funnelStages(pipeline, p.dealType)} className="min-w-36" /></td><td className="td">{p.mw}</td><td className="td">{fundingLabel(p.fundingNeeded)}</td>
                   <td className="td">{p.valueScore != null ? <Badge tone={recommendation(p.valueScore, scoring).tone}>{p.valueScore} · {recommendation(p.valueScore, scoring).label}</Badge> : <Link href={`/admin/projects/${p.id}#valuation`} className="text-xs text-brand-600">Score it</Link>}</td>
                   <td className="td"><Badge tone={statusTone(p.visibility)}>{p.visibility}</Badge></td></tr>
               ))}</tbody></table></div>)}

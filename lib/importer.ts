@@ -4,6 +4,7 @@ import { DEAL_TYPES, FACILITY_TYPES, PROJECT_STATUSES, US_STATES } from "@/lib/c
 import { ASSET_TYPES, OPTIONS, type ValuationInputs } from "@/lib/valuation";
 import { COUNTRIES } from "@/lib/phone";
 import { STATE_NAMES } from "@/lib/regions";
+import { SEEKING_BID_VALUE } from "@/lib/funding";
 
 // Structured outputs allow at most 16 nullable (union) fields per request, so instead of null an unknown
 // value comes back as "" (text and choices) or -1 (numbers). Every field is required.
@@ -22,7 +23,10 @@ const contact = {
   additionalProperties: false,
 };
 
-/** Shape of Claude's answer. Unknown values come back as "" or -1. */
+/** Claude's fundingNeeded when the document invites offers instead of naming a price. */
+const SEEKING_BID_SENTINEL = -2;
+
+/** Shape of Claude's answer. Unknown values come back as "" or -1 (fundingNeeded: -2 = Seeking Bid). */
 export const EXTRACTION_SCHEMA = {
   type: "object",
   properties: {
@@ -77,7 +81,7 @@ Read the attached deal document (teaser, offering memorandum, broker flyer, list
 - Use only facts stated in the document. Never guess numbers. When a value is not stated, use "" for text and choices, and -1 for numbers.
 - mw: power available now or contracted for the first phase, in MW (convert kVA/kW; 1 MVA ≈ 1 MW). expansionMw: additional MW described as future or scalable capacity.
 - country: two-letter ISO code of the country the site is in (US for the United States). state: for US sites the two-letter state code (e.g. "TX"); elsewhere the state, province or region name as written. county: the county (or district) if stated, e.g. "Taylor County".
-- fundingNeeded: the asking price (for sale), or the capital raise / funding sought, in US dollars. -1 if not stated.
+- fundingNeeded: the asking price (for sale), or the capital raise / funding sought, in US dollars. -2 when the document names no price because it invites offers ("seeking bids", "call for offers", "price on request", "unpriced"). -1 if it simply does not say.
 - dealType: SALE, LEASE or FINANCING. If the document offers both sale and lease, pick SALE and mention the lease option in economicsNotes.
 - facilityType: the closest option. A building with power ready for data center fit-out is "Powered Shell"; land with power is "Powered Land"; an existing operating data center is "Turnkey Data Center" or "Old Data Center".
 - projectStatus: the development stage that fits best ("Operating" only if a data center operates there today).
@@ -171,6 +175,7 @@ export function toImportResult(raw: Extraction, developers: { id: string; compan
   const powerRateCents = numOrNull(raw.powerRateCents);
   const monthsToPower = numOrNull(raw.monthsToPower);
   const fundingNeeded = numOrNull(raw.fundingNeeded);
+  const seekingBid = raw.fundingNeeded === SEEKING_BID_SENTINEL;
 
   const sqft = numOrNull(raw.buildingSqft);
   const acres = numOrNull(raw.acres);
@@ -190,7 +195,7 @@ export function toImportResult(raw: Extraction, developers: { id: string; compan
     mw: asText(mw),
     facilityType,
     dealType: pick(raw.dealType, DEAL_TYPES.map((d) => d.value)),
-    fundingNeeded: asText(fundingNeeded),
+    fundingNeeded: seekingBid ? SEEKING_BID_VALUE : asText(fundingNeeded),
     projectStatus: pick(raw.projectStatus, PROJECT_STATUSES),
     summary: clean(raw.summary),
     highlights: (raw.highlights ?? []).map((h) => clean(h).replace(/^[-•●*]\s*/, "")).filter(Boolean).join("\n"),

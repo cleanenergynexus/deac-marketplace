@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fundingLabel, fundingStated } from "@/lib/funding";
 import { placeShort } from "@/lib/location";
 import { db } from "@/lib/db";
 import { Badge, Empty, PageHeader, statusTone } from "@/components/ui";
@@ -7,7 +8,7 @@ import { ago } from "@/lib/crm";
 import { loadInvestorCrm } from "@/lib/investor-crm-db";
 import { FUNNEL_KEYS, funnelKey, funnelStages, placeStage } from "@/lib/pipeline";
 import { getInvestorPipeline } from "@/lib/pipeline-db";
-import { num, usd } from "@/lib/format";
+import { num } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ export default async function InvestorListings({ searchParams }: { searchParams:
                 <tr key={p.id} className="align-top">
                   <td className="td min-w-64">
                     <Link href={`/admin/investors?listing=${p.id}`} className="font-medium text-brand-600">{p.title}</Link>
-                    <div className="text-xs text-slate-500"><span className="font-mono">{p.code}</span> · {num(p.mw)} MW · {placeShort(p)}{p.fundingNeeded ? ` · ${usd(p.fundingNeeded)}` : ""}</div>
+                    <div className="text-xs text-slate-500"><span className="font-mono">{p.code}</span> · {num(p.mw)} MW · {placeShort(p)}{fundingStated(p.fundingNeeded) ? ` · ${fundingLabel(p.fundingNeeded)}` : ""}</div>
                     <div className="mt-0.5 flex items-center gap-2 text-xs"><Link href={`/admin/developers/${p.developer.id}`} className="text-slate-500 hover:text-brand-600">{p.developer.company}</Link><Badge tone={statusTone(p.visibility)}>{p.visibility}</Badge></div>
                   </td>
                   <td className="td whitespace-nowrap text-sm">{dealTypeLabel(p.dealType)}</td>
