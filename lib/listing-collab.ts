@@ -2,8 +2,9 @@
 // for the DEAC team), and who they can assign tasks to. No database access here (see lib/listing-collab-db.ts).
 import { PROJECT_STATUSES } from "./constants";
 import { OPTIONS } from "./valuation-options";
+import { fundingColumn, fundingLabel, readFunding } from "./funding";
 
-type Kind = "text" | "long" | "number" | "int" | "money" | "select";
+type Kind = "text" | "long" | "number" | "int" | "money" | "funding" | "select";
 export type EditField = { key: string; label: string; kind: Kind; options?: readonly string[]; help?: string };
 
 /**
@@ -19,7 +20,7 @@ export const AGENT_EDIT_FIELDS: readonly EditField[] = [
   { key: "state", label: "State / province", kind: "text" },
   { key: "county", label: "County", kind: "text" },
   { key: "city", label: "City", kind: "text" },
-  { key: "fundingNeeded", label: "Funding needed / asking price ($)", kind: "money" },
+  { key: "fundingNeeded", label: "Funding needed / asking price ($)", kind: "funding", help: "or tick Seeking Bid" },
   { key: "term", label: "Term", kind: "text" },
   { key: "useOfFunds", label: "Use of funds", kind: "long", help: "One \"Label: amount\" per line" },
   { key: "totalCapex", label: "Total capex ($)", kind: "money" },
@@ -42,9 +43,14 @@ const clean = (v: unknown): string => (typeof v === "string" ? v.replace(/\r\n/g
 
 /** Reads one form value as the field's type. Empty = null for optional fields. Returns undefined when it isn't valid. */
 export function readValue(field: EditField, raw: unknown): FieldValue | undefined {
+  if (field.kind === "funding") {
+    if (raw === null) return null; // a logged Seeking Bid
+    const f = readFunding(clean(raw));
+    return f && fundingColumn(f);
+  }
   const v = clean(raw);
   if (field.kind === "number" || field.kind === "int" || field.kind === "money") {
-    if (!v) return field.key === "mw" || field.key === "fundingNeeded" ? undefined : null;
+    if (!v) return field.key === "mw" ? undefined : null;
     const n = Number(v.replace(/[$,\s]/g, ""));
     if (!Number.isFinite(n) || n < 0) return undefined;
     return field.kind === "int" ? Math.round(n) : n;
@@ -102,8 +108,9 @@ export function changesToData(changes: Change[], accept?: Set<string>): Record<s
 
 /** How a value reads in the edit log. */
 export function showValue(field: string, v: FieldValue): string {
-  if (v === null || v === "") return "—";
   const f = FIELD.get(field);
+  if (f?.kind === "funding" && typeof v !== "string") return fundingLabel(v, { compact: false });
+  if (v === null || v === "") return "—";
   if (typeof v === "number" && f?.kind === "money") return `$${v.toLocaleString("en-US")}`;
   return String(v);
 }

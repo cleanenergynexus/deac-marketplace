@@ -9,6 +9,7 @@ import { checkPassword, endSession, hashPassword, startSession } from "@/lib/aut
 import { funnelStages } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
 import { claimVisitorEvents, claimVisitorEventsForDeveloper, trackServer } from "@/lib/activity-db";
+import { fundingFromForm } from "@/lib/funding";
 
 const s = (f: FormData, k: string) => (f.get(k) as string | null)?.trim() || null;
 const n = (f: FormData, k: string) => { const v = s(f, k); return v ? Number(v.replace(/[$,]/g, "")) : null; };
@@ -124,7 +125,7 @@ export async function submitProject(_: unknown, f: FormData) {
       mw: n(f, "mw")!,
       facilityType: s(f, "facilityType") ?? "Powered Land",
       dealType: s(f, "dealType") ?? "FINANCING",
-      fundingNeeded: n(f, "fundingNeeded") ?? 0,
+      fundingNeeded: fundingFromForm(f),
       projectStatus: s(f, "projectStatus") ?? "Site Control",
       summary: s(f, "summary") ?? "",
       powerStatus: s(f, "powerStatus"),

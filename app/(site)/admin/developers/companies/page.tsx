@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fundingDollars } from "@/lib/funding";
 import { Badge, Empty, PageHeader } from "@/components/ui";
 import { loadCrm } from "@/lib/contacts-db";
 import { ago } from "@/lib/crm";
@@ -43,7 +44,7 @@ export default async function Companies({ searchParams }: { searchParams: Promis
                       ) : <span className="text-sm text-slate-500">No projects · <Badge>{pipelineLabel(allStages(pipeline), d.stage)}</Badge></span>}
                     </td>
                     <td className="td align-top">{num(d.projects.reduce((a, p) => a + p.mw, 0))}</td>
-                    <td className="td align-top">{usd(d.projects.reduce((a, p) => a + p.fundingNeeded, 0))}</td>
+                    <td className="td align-top">{usd(d.projects.reduce((a, p) => a + fundingDollars(p.fundingNeeded), 0))}</td>
                     <td className="td align-top text-xs text-slate-600">{ago(last) ?? "—"}</td>
                   </tr>
                 );

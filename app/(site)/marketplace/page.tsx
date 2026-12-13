@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { fundingDollars, fundingOf, SEEKING_BID_LABEL } from "@/lib/funding";
 import { requireMember } from "@/lib/auth";
 import { ProjectTile } from "@/components/ProjectTile";
 import { FavoriteButton } from "@/components/FavoriteButton";
@@ -11,7 +12,7 @@ import { STATE_NAMES } from "@/lib/regions";
 
 export const dynamic = "force-dynamic";
 
-type SP = { deal?: string; type?: string; loc?: string; state?: string; mwMin?: string; mwMax?: string; sort?: string };
+type SP = { deal?: string; type?: string; loc?: string; state?: string; mwMin?: string; mwMax?: string; sort?: string; price?: string };
 
 export default async function Marketplace({ searchParams }: { searchParams: Promise<SP> }) {
   const u = await requireMember();
@@ -23,8 +24,10 @@ export default async function Marketplace({ searchParams }: { searchParams: Prom
   const loc = sp.loc ?? (sp.state ? `US:${sp.state}` : "");
   if (loc) { const [country, state] = loc.split(":"); where.country = country; if (state) where.state = state; }
   if (sp.mwMin || sp.mwMax) where.mw = { gte: sp.mwMin ? Number(sp.mwMin) : undefined, lte: sp.mwMax ? Number(sp.mwMax) : undefined };
+  if (sp.price === "bid") where.fundingNeeded = null; // Seeking Bid (lib/funding.ts)
+  else if (sp.price === "priced") where.fundingNeeded = { not: null };
   const orderBy: Prisma.ProjectOrderByWithRelationInput =
-    sp.sort === "mw" ? { mw: "desc" } : sp.sort === "funding" ? { fundingNeeded: "desc" } : { updatedAt: "desc" };
+    sp.sort === "mw" ? { mw: "desc" } : sp.sort === "funding" ? { fundingNeeded: { sort: "desc", nulls: "last" } } : { updatedAt: "desc" };
 
   const [projects, states, favs] = await Promise.all([
     db.project.findMany({ where, orderBy }),
@@ -37,17 +40,19 @@ export default async function Marketplace({ searchParams }: { searchParams: Prom
   const open = projects.filter((p) => !isClosedDeal(p.dealStage));
   const closed = projects.filter((p) => isClosedDeal(p.dealStage));
   const totalMw = open.reduce((a, p) => a + p.mw, 0);
-  const totalFunding = open.reduce((a, p) => a + p.fundingNeeded, 0);
+  const totalFunding = open.reduce((a, p) => a + fundingDollars(p.fundingNeeded), 0);
+  const bids = open.filter((p) => fundingOf(p.fundingNeeded).kind === "SEEKING_BID").length;
 
   return (
     <div>
-      <PageHeader title="Opportunities" subtitle={`${open.length} open projects · ${num(totalMw)} MW · ${usd(totalFunding)} sought${u.investorId ? " · Star ☆ a listing to keep it in My Portal" : ""}`} />
-      <form className="card mb-6 grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-7">
+      <PageHeader title="Opportunities" subtitle={`${open.length} open projects · ${num(totalMw)} MW${[totalFunding ? `${usd(totalFunding)} sought` : "", bids ? `${bids} ${SEEKING_BID_LABEL.toLowerCase()}` : ""].filter(Boolean).map((x) => ` · ${x}`).join("")}${u.investorId ? " · Star ☆ a listing to keep it in My Portal" : ""}`} />
+      <form className="card mb-6 grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-8">
         <select name="deal" defaultValue={sp.deal ?? ""} className="input"><option value="">All deal types</option>{DEAL_TYPES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}</select>
         <select name="type" defaultValue={sp.type ?? ""} className="input"><option value="">All facility types</option>{FACILITY_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
         <select name="loc" defaultValue={loc} className="input"><option value="">All locations</option>{locations.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
         <input name="mwMin" defaultValue={sp.mwMin} placeholder="Min MW" className="input" inputMode="decimal" />
         <input name="mwMax" defaultValue={sp.mwMax} placeholder="Max MW" className="input" inputMode="decimal" />
+        <select name="price" defaultValue={sp.price ?? ""} className="input"><option value="">Any price</option><option value="priced">Price stated</option><option value="bid">{SEEKING_BID_LABEL}</option></select>
         <select name="sort" defaultValue={sp.sort ?? ""} className="input"><option value="">Newest</option><option value="mw">Largest MW</option><option value="funding">Largest raise</option></select>
         <button className="btn">Filter</button>
       </form>

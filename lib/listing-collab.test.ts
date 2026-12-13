@@ -13,6 +13,15 @@ test("only changed fields are saved", () => {
   ]);
 });
 
+test("an agent can switch the price to Seeking Bid and back", () => {
+  const toBid = diffListingEdit(listing, { fundingNeeded: "SEEKING_BID" });
+  assert.deepEqual(toBid.changes, [{ field: "fundingNeeded", from: 12_000_000, to: null }]);
+  assert.deepEqual(changesToData(toBid.changes), { fundingNeeded: null }); // the logged change re-reads as Seeking Bid
+  const back = diffListingEdit({ ...listing, fundingNeeded: null }, { fundingNeeded: "9,000,000" });
+  assert.deepEqual(back.changes, [{ field: "fundingNeeded", from: null, to: 9_000_000 }]);
+  assert.deepEqual(diffListingEdit(listing, { fundingNeeded: "" }).invalid, ["Funding needed / asking price ($)"]);
+});
+
 test("invalid values are reported by label", () => {
   const { changes, invalid } = diffListingEdit(listing, { mw: "lots", projectStatus: "Done", title: "  " });
   assert.deepEqual(changes, []);
@@ -42,6 +51,7 @@ test("logged edits are re-checked before they are written", () => {
 test("values read for the review table", () => {
   assert.equal(showValue("fundingNeeded", 12_000_000), "$12,000,000");
   assert.equal(showValue("county", null), "—");
+  assert.equal(showValue("fundingNeeded", null), "Seeking Bid");
   assert.equal(showValue("mw", 45), "45");
   assert.equal(readValue(AGENT_EDIT_FIELDS.find((f) => f.key === "monthsToPower")!, "6.6"), 7);
 });

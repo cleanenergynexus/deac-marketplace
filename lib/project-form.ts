@@ -1,6 +1,7 @@
 // Reads the listing form (ProjectForm) into Project fields. Shared by the team's listing actions and the referral agent import.
 import { DEFAULT_INPUTS, type ValuationInputs } from "./valuation";
 import { locationFromForm } from "./location";
+import { fundingFromForm } from "./funding";
 
 const s = (f: FormData, k: string) => (f.get(k) as string | null)?.trim() || null;
 const n = (f: FormData, k: string) => { const v = s(f, k); return v ? Number(v.replace(/[$,%]/g, "")) : null; };
@@ -13,7 +14,7 @@ export function projectData(f: FormData) {
     mw: n(f, "mw") ?? 0,
     facilityType: s(f, "facilityType") ?? "",
     dealType: s(f, "dealType") ?? "FINANCING",
-    fundingNeeded: n(f, "fundingNeeded") ?? 0,
+    fundingNeeded: fundingFromForm(f),
     projectStatus: s(f, "projectStatus") ?? "",
     summary: s(f, "summary") ?? "",
     highlights: s(f, "highlights") ?? "",
@@ -36,7 +37,7 @@ export function projectData(f: FormData) {
 }
 
 /** Scoring hints from an imported document, kept only if they are valid calculator values. JSON, or null when there are none. */
-export function importedValuation(f: FormData, data: { mw: number; dealType: string; fundingNeeded: number }): string | null {
+export function importedValuation(f: FormData, data: { mw: number; dealType: string; fundingNeeded: number | null }): string | null {
   try {
     const raw = JSON.parse(String(f.get("valuation") ?? "{}"));
     const clean = Object.fromEntries(Object.entries(raw).filter(([k, v]) => k in DEFAULT_INPUTS && typeof v === typeof DEFAULT_INPUTS[k as keyof ValuationInputs]));

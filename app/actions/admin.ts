@@ -25,6 +25,7 @@ import { addressFromForm } from "@/lib/address";
 import { firmIdFor, touchInterest } from "@/lib/investor-crm-db";
 import { setListingAccess } from "@/lib/access-db";
 import { importedValuation, projectData } from "@/lib/project-form";
+import { fundingFromForm } from "@/lib/funding";
 import { referrerFromForm } from "@/lib/agents-db";
 import { dataRoomProjectId, syncLinkedListings } from "@/lib/listing-links-db";
 import { dealShort, groupRootId } from "@/lib/listing-links";
@@ -334,7 +335,7 @@ export async function duplicateListing(f: FormData) {
       ...copy,
       title: s(f, "title") ?? src.title,
       dealType,
-      fundingNeeded: n(f, "fundingNeeded") ?? src.fundingNeeded,
+      fundingNeeded: fundingFromForm(f, src.fundingNeeded),
       term: dealType === src.dealType ? src.term : null,
       dealStage: "MARKETING",
       visibility: "DRAFT",

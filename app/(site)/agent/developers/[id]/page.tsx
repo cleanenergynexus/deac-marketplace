@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { fundingLabel } from "@/lib/funding";
 import { placeShort } from "@/lib/location";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -12,7 +13,7 @@ import { Badge } from "@/components/ui";
 import { CONTACT_TABS, contactTab, initials } from "@/lib/crm";
 import { projectStageLabel } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
-import { num, usd } from "@/lib/format";
+import { num } from "@/lib/format";
 import { formatPhone, telHref } from "@/lib/phone";
 import { isClosedDeal } from "@/lib/constants";
 
@@ -85,7 +86,7 @@ export default async function AgentContact({ params, searchParams }: { params: P
             {dev.projects.map((p) => (
               <li key={p.id} className="rounded-lg border border-slate-200 p-3 text-sm">
                 <Link href={`/agent/listings/${p.id}`} className="font-medium text-slate-900 hover:text-brand-600">{p.title}</Link>
-                <div className="mt-0.5 text-xs text-slate-500"><span className="font-mono">{p.code}</span> · {num(p.mw)} MW · {placeShort(p)} · {usd(p.fundingNeeded)}</div>
+                <div className="mt-0.5 text-xs text-slate-500"><span className="font-mono">{p.code}</span> · {num(p.mw)} MW · {placeShort(p)} · {fundingLabel(p.fundingNeeded)}</div>
                 <div className="mt-1 flex flex-wrap gap-1">
                   <Badge tone={isClosedDeal(p.dealStage) ? "red" : "slate"}>{projectStageLabel(pipeline, p, dev.stage)}</Badge>
                 </div>

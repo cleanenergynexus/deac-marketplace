@@ -260,7 +260,7 @@ model Project {
   mw            Float
   facilityType  String // see lib/constants.ts
   dealType      String // LEASE | FINANCING | SALE
-  fundingNeeded Float // USD
+  fundingNeeded Float? // USD. null = "Seeking Bid" (no price named); 0 = not stated. Read and write through lib/funding.ts.
   projectStatus String // development stage, e.g. "Site Control", "Permitting", "Under Construction", "Operating"
   summary       String
   highlights    String   @default("") // newline separated bullets

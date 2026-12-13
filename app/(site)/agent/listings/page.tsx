@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { fundingLabel } from "@/lib/funding";
 import { placeShort } from "@/lib/location";
 import { db } from "@/lib/db";
 import { requireAgent } from "@/lib/auth";
 import { agentProjectWhere } from "@/lib/agents";
 import { Badge, Empty, PageHeader, Section, statusTone } from "@/components/ui";
-import { num, usd } from "@/lib/format";
+import { num } from "@/lib/format";
 import { projectStageLabel } from "@/lib/pipeline";
 import { getPipeline } from "@/lib/pipeline-db";
 
@@ -35,7 +36,7 @@ export default async function AgentListings() {
                   <tr key={p.id}>
                     <td className="td"><Link href={`/agent/listings/${p.id}`} className="font-medium text-brand-600">{p.title}</Link><div className="font-mono text-xs text-slate-500">{p.code}</div></td>
                     <td className="td">{p.developer.company}</td>
-                    <td className="td text-sm">{num(p.mw)} MW · {placeShort(p)}<div className="text-xs text-slate-500">{usd(p.fundingNeeded)}</div></td>
+                    <td className="td text-sm">{num(p.mw)} MW · {placeShort(p)}<div className="text-xs text-slate-500">{fundingLabel(p.fundingNeeded)}</div></td>
                     <td className="td text-sm">{projectStageLabel(pipeline, p, p.developer.stage)}</td>
                     <td className="td"><Badge tone={statusTone(p.visibility)}>{VIS[p.visibility] ?? p.visibility}</Badge></td>
                     <td className="td"><Link href={`/agent/listings/${p.id}?tab=data-room`} className="btn-ghost">{fileCount(p)} file{fileCount(p) === 1 ? "" : "s"} · Open</Link>{p.linkedTo && <div className="mt-1 text-xs text-slate-500">Shared with {p.linkedTo.code}</div>}</td>

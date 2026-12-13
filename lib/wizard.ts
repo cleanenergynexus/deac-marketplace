@@ -1,6 +1,7 @@
 // Document Wizard: the document types it writes, what it can read from a data room, and the
 // instructions Claude gets. Pure functions only, so they can be unit tested.
 import { isUS, placeFull } from "./location";
+import { fundingLabel, fundingStated } from "./funding";
 import { dealTypeLabel } from "@/lib/constants";
 import { usd } from "@/lib/format";
 
@@ -87,7 +88,7 @@ export type WizardOptions = { anonymous: boolean; webResearch: boolean; instruct
 
 export type ProjectFacts = {
   code: string; title: string; country: string; state: string; county: string | null; city: string | null; mw: number; facilityType: string; dealType: string;
-  fundingNeeded: number; projectStatus: string; summary: string; highlights: string; term: string | null; useOfFunds: string;
+  fundingNeeded: number | null; projectStatus: string; summary: string; highlights: string; term: string | null; useOfFunds: string;
   totalCapex: number | null; targetIrr: number | null; equityMultiple: number | null; leaseRateKwMo: number | null; powerRateCents: number | null;
   powerStatus: string | null; monthsToPower: number | null; codDate: string | null; capitalStack: string | null; economicsNotes: string | null;
   developer: { company: string; website: string | null } | null;
@@ -106,7 +107,7 @@ export function projectFactsText(p: ProjectFacts, v: ValuationFacts) {
     line("Capacity", `${p.mw} MW`),
     line("Facility type", p.facilityType),
     line("Deal type", dealTypeLabel(p.dealType)),
-    line(p.dealType === "SALE" ? "Asking price" : "Funding needed", p.fundingNeeded ? usd(p.fundingNeeded, false) : null),
+    line(p.dealType === "SALE" ? "Asking price" : "Funding needed", fundingStated(p.fundingNeeded) ? fundingLabel(p.fundingNeeded, { compact: false }) : null),
     line("Development status", p.projectStatus),
     line("Term", p.term),
     line("Power status", p.powerStatus),

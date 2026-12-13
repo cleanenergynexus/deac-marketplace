@@ -1,4 +1,5 @@
 import { placeFull } from "@/lib/location";
+import { fundingLabel } from "@/lib/funding";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -106,7 +107,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         </ol>
         <div>
           <H>Use of funds</H>
-          <Facts items={[...funds, ["Capacity", `${num(p.mw, 1)} MW`], ...(funds.length ? [] : [["Funding needed", p.fundingNeeded ? usd(p.fundingNeeded) : "—"]] as [string, string][])]} />
+          <Facts items={[...funds, ["Capacity", `${num(p.mw, 1)} MW`], ...(funds.length ? [] : [["Funding needed", fundingLabel(p.fundingNeeded)]] as [string, string][])]} />
         </div>
       </div>
     );
@@ -261,7 +262,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           <h1 className="mt-3 text-3xl font-bold">{p.title}</h1>
           <p className="mt-1 text-slate-200">{[location, p.facilityType].filter(Boolean).join(" · ")}</p>
           <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-            {([["Amount", p.fundingNeeded ? usd(p.fundingNeeded) : "—"], ["Type", dealTypeLabel(p.dealType)], ["Capacity", `${num(p.mw, 1)} MW`], ["Term", p.term || "—"], ["Status", DEAL_STAGES[dealIdx].status]] as const).map(([k, v]) => (
+            {([["Amount", fundingLabel(p.fundingNeeded)], ["Type", dealTypeLabel(p.dealType)], ["Capacity", `${num(p.mw, 1)} MW`], ["Term", p.term || "—"], ["Status", DEAL_STAGES[dealIdx].status]] as const).map(([k, v]) => (
               <div key={k}><dt className="text-xs uppercase tracking-wide text-slate-300">{k}</dt><dd className="mt-0.5 text-xl font-bold">{v}</dd></div>
             ))}
           </dl>

@@ -1,4 +1,5 @@
 import "server-only";
+import { fundingLabel, fundingStated } from "./funding";
 // AI Sales Team: what each agent does when it runs. Code decides the order of work (gather facts → one structured
 // Claude answer → actions); Claude decides what to say and suggest. Every run records its own result or error.
 import Anthropic from "@anthropic-ai/sdk";
@@ -129,7 +130,7 @@ async function investorContext(investorId: string) {
     `LISTINGS THEY ARE ON:\n${inv.interests.map((i) => {
       const st = funnelStages(pipeline, i.project.dealType);
       const steps = [...inv.dealSteps.filter((d) => d.projectId === i.projectId).map((d) => `${d.step} ${d.status.toLowerCase()}`), ...inv.lois.filter((l) => l.projectId === i.projectId).map((l) => `LOI ${l.status.toLowerCase()}${l.amount ? ` $${l.amount}` : ""}${l.structure ? ` (${l.structure})` : ""}`)];
-      return `- ${i.project.code} ${i.project.title}: ${i.project.mw} MW ${i.project.facilityType} ${i.project.dealType.toLowerCase()} in ${i.project.state || i.project.country}, funding $${i.project.fundingNeeded}. Board: ${pipelineLabel(st, i.stage)}. ${steps.join(", ")}`;
+      return `- ${i.project.code} ${i.project.title}: ${i.project.mw} MW ${i.project.facilityType} ${i.project.dealType.toLowerCase()} in ${i.project.state || i.project.country}, funding ${fundingLabel(i.project.fundingNeeded, { compact: false, empty: "not stated" })}. Board: ${pipelineLabel(st, i.stage)}. ${steps.join(", ")}`;
     }).join("\n") || "none"}`,
     inv.favorites.length ? `STARRED: ${inv.favorites.map((f) => f.project.code).join(", ")}` : "",
     inv.analysisRequests.length ? `INTAKE REQUESTS: ${inv.analysisRequests.map((r) => `${codes.get(r.projectId) ?? ""} focus ${r.focusAreas}; ${trimTo(r.questions, 400)}`).join(" | ")}` : "",
@@ -216,7 +217,7 @@ async function readinessFacts(projectId: string) {
   const facts: ReadinessFacts = {
     visibility: p.visibility,
     hasSummary: p.summary.trim().length > 40,
-    economics: { totalCapex: p.totalCapex != null, powerStatus: !!p.powerStatus, monthsToPower: p.monthsToPower != null, codDate: !!p.codDate, fundingNeeded: p.fundingNeeded > 0 },
+    economics: { totalCapex: p.totalCapex != null, powerStatus: !!p.powerStatus, monthsToPower: p.monthsToPower != null, codDate: !!p.codDate, fundingNeeded: fundingStated(p.fundingNeeded) },
     valueScore: p.valueScore,
     ndaUrl: !!p.ndaUrl,
     teaserSaved: teaser > 0,
