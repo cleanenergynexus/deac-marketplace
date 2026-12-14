@@ -14,7 +14,7 @@ const OPEN = { in: ["PENDING", "APPROVED"] };
  */
 export async function confirmListingAccess(investorId: string, projectId: string, target: Exclude<Stage, "TEASER">, by: string): Promise<Stage | null> {
   const [inv, loi, steps, p] = await Promise.all([
-    db.investor.findUnique({ where: { id: investorId }, select: { name: true, email: true, ndaSigned: true } }),
+    db.investor.findUnique({ where: { id: investorId }, select: { name: true, email: true, ndaSignedAt: true } }),
     db.loi.findUnique({ where: { projectId_investorId: { projectId, investorId } } }),
     db.dealStep.findMany({ where: { projectId, investorId } }),
     db.project.findUnique({ where: { id: projectId }, select: { code: true, title: true } }),
@@ -22,7 +22,7 @@ export async function confirmListingAccess(investorId: string, projectId: string
   if (!inv || !p) return null;
   const nda = steps.find((s) => s.step === "NDA");
   const dil = steps.find((s) => s.step === "DILIGENCE");
-  const before = investorStage({ masterNda: inv.ndaSigned, nda: nda?.status as StepStatus, loi: loi?.status as StepStatus, diligence: dil?.status as StepStatus });
+  const before = investorStage({ masterNda: !!inv.ndaSignedAt, nda: nda?.status as StepStatus, loi: loi?.status as StepStatus, diligence: dil?.status as StepStatus });
   const now = new Date();
   const want = (s: Stage) => stageRank(s) <= stageRank(target);
   const approveStep = async (step: "NDA" | "DILIGENCE", row: typeof nda) => {
@@ -82,10 +82,10 @@ export async function removeFromListing(investorId: string, projectId: string, b
     db.investorInterest.deleteMany({ where: { projectId, investorId } }),
   ]);
   const [inv, p] = await Promise.all([
-    db.investor.findUnique({ where: { id: investorId }, select: { ndaSigned: true } }),
+    db.investor.findUnique({ where: { id: investorId }, select: { ndaSignedAt: true } }),
     db.project.findUnique({ where: { id: projectId }, select: { code: true } }),
   ]);
-  const masterNda = !!inv?.ndaSigned;
+  const masterNda = !!inv?.ndaSignedAt;
   await db.activity.create({ data: { investorId, projectId, kind: "SYSTEM", by, body: `Removed from ${p?.code}: listing access back to the teaser${masterNda ? " (master NDA on file still opens NDA-level details)" : ""}${tiles.count ? ", Investor CRM tile removed" : ""}.` } });
   return { masterNda };
 }

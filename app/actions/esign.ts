@@ -382,7 +382,7 @@ async function complete(r: Req, parties: Party[], pdf: Uint8Array, signedAt: Dat
     await db.signatureRequest.update({ where: { id: r.id }, data: { signedFileId: fileId } });
     await logEvent(r.id, "DATA_ROOM", "Signed copy saved to the listing's data room (Signed Documents)");
   }
-  const effect = await applySignedEffects({ ...r, values: JSON.stringify(recipient.values) }, "E-signature");
+  const effect = await applySignedEffects({ ...r, signedAt, values: JSON.stringify(recipient.values) }, "E-signature");
   if (effect) await logEvent(r.id, "UNLOCKED", effect);
 
   const who = parties.map((p) => `${p.values.name ?? p.name}${p.company ? ` (${p.company})` : ""}`).join(" and ");

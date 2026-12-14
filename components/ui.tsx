@@ -43,9 +43,9 @@ export function Field({ label, children, className = "", group }: { label: strin
   );
 }
 
-export function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+export function Section({ title, children, action, id }: { title: string; children: ReactNode; action?: ReactNode; id?: string }) {
   return (
-    <section className="card p-5">
+    <section id={id} className="card scroll-mt-20 p-5">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold">{title}</h2>
         {action}

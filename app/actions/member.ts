@@ -38,7 +38,7 @@ export async function submitNda(_: unknown, f: FormData) {
   const access = await listingAccess(projectId, u);
   if (access.stage !== "TEASER") return { error: "Your NDA for this project is already on file." };
   const where = { projectId_investorId_step: { projectId, investorId: u.investorId, step: "NDA" } };
-  const data = { signerName, signerTitle: s(f, "signerTitle"), status: "PENDING", reviewedAt: null };
+  const data = { signerName, signerTitle: s(f, "signerTitle"), status: "PENDING", reviewedAt: null, signedAt: new Date(), expiresAt: null };
   await db.dealStep.upsert({ where, create: { projectId, investorId: u.investorId, step: "NDA", ...data }, update: data });
   const p = await db.project.findUnique({ where: { id: projectId } });
   await db.activity.create({ data: { investorId: u.investorId, projectId, kind: "SYSTEM", body: `Signed NDA for ${p?.code} as ${signerName}; awaiting confirmation.` } });

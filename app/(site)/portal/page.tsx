@@ -37,7 +37,7 @@ export default async function Portal() {
   const list = [...deals.values()].sort((a, b) => +b.since - +a.since);
   const favorites = favs.map((f) => {
     const d = deals.get(f.projectId) ?? {};
-    const stage = investorStage({ masterNda: u.investor?.ndaSigned, ...d });
+    const stage = investorStage({ masterNda: !!u.investor?.ndaSignedAt, ...d });
     return { project: f.project, stage, next: nextStep(stage, d) };
   });
 
@@ -74,7 +74,7 @@ export default async function Portal() {
         {list.length ? (
           <table className="w-full"><thead><tr><th className="th">Project</th><th className="th">LOI amount</th><th className="th">Your access</th><th className="th">Next step</th><th className="th"></th></tr></thead>
             <tbody className="divide-y divide-slate-100">{list.map((d) => {
-              const stage = investorStage({ masterNda: u.investor?.ndaSigned, ...d });
+              const stage = investorStage({ masterNda: !!u.investor?.ndaSignedAt, ...d });
               const next = nextStep(stage, d);
               return (
                 <tr key={d.project.id}><td className="td"><Link href={`/marketplace/${d.project.id}`} className="font-medium text-brand-600">{d.project.title}</Link><div className="text-xs text-slate-500">{d.project.code}</div></td><td className="td">{usd(d.amount)}</td>

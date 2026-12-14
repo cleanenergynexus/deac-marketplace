@@ -182,31 +182,39 @@ export async function fileInDataRoom(listingId: string, name: string, bytes: Uin
   return file.id;
 }
 
-type Signed = { id: string; kind: string; title: string; projectId: string | null; investorId: string | null; contactId: string | null; autoApprove: boolean; signerName: string | null; values: string };
+type Signed = { id: string; kind: string; title: string; projectId: string | null; investorId: string | null; contactId: string | null; autoApprove: boolean; signerName: string | null; values: string; signedAt: Date | null };
 
 /**
  * What a signed NDA or LOI does on the marketplace. On a listing it fills the investor's NDA / LOI step (confirmed
  * right away when autoApprove, otherwise waiting in NDAs & LOIs). An NDA with no listing is the investor's master NDA.
- * Returns a line for the audit trail.
+ * An NDA signed again where one is already confirmed is a renewal: the signed date moves and the renewal date goes
+ * back to the default (lib/nda.ts). Returns a line for the audit trail.
  */
 export async function applySignedEffects(r: Signed, by: string): Promise<string | null> {
   if (!r.investorId || (r.kind !== "NDA" && r.kind !== "LOI")) return null;
   const status = r.autoApprove ? "APPROVED" : "PENDING";
   const reviewedAt = r.autoApprove ? new Date() : null;
   const v = (() => { try { return JSON.parse(r.values) as SignValues; } catch { return {} as SignValues; } })();
+  const signedAt = r.signedAt ?? new Date();
   if (r.kind === "NDA" && !r.projectId) {
     if (!r.autoApprove) return null;
-    await db.investor.update({ where: { id: r.investorId }, data: { ndaSigned: true } });
-    await logOnRecord(r, `Master NDA on file (signed "${r.title}"). Counts as the NDA for every listing.`, by);
-    return "Master NDA recorded on the investor";
+    const had = await db.investor.findUnique({ where: { id: r.investorId }, select: { ndaSignedAt: true } });
+    await db.investor.update({ where: { id: r.investorId }, data: { ndaSignedAt: signedAt, ndaExpiresAt: null } });
+    await logOnRecord(r, `Master NDA ${had?.ndaSignedAt ? "renewed" : "on file"} (signed "${r.title}"). Counts as the NDA for every listing.`, by);
+    return had?.ndaSignedAt ? "Master NDA renewed on the investor" : "Master NDA recorded on the investor";
   }
   if (!r.projectId) return null;
   const p = await db.project.findUnique({ where: { id: r.projectId }, select: { code: true } });
   if (r.kind === "NDA") {
     const where = { projectId_investorId_step: { projectId: r.projectId, investorId: r.investorId, step: "NDA" } };
     const existing = await db.dealStep.findUnique({ where });
-    if (existing?.status === "APPROVED") return null;
-    const data = { status, reviewedAt, signerName: v.name ?? r.signerName, signerTitle: v.title ?? null, message: `E-signed: ${r.title}` };
+    const signer = { signerName: v.name ?? r.signerName, signerTitle: v.title ?? null, message: `E-signed: ${r.title}`, signedAt, expiresAt: null };
+    if (existing?.status === "APPROVED") {
+      await db.dealStep.update({ where: { id: existing.id }, data: signer });
+      await logOnRecord(r, `NDA for ${p?.code} renewed (e-signed "${r.title}").`, by);
+      return `NDA for ${p?.code} renewed`;
+    }
+    const data = { status, reviewedAt, ...signer };
     await db.dealStep.upsert({ where, create: { projectId: r.projectId, investorId: r.investorId, step: "NDA", ...data }, update: data });
     await touchInterest(r.investorId, r.projectId, "NDA", by);
     await logOnRecord(r, `NDA for ${p?.code} ${r.autoApprove ? "confirmed" : "awaiting confirmation"} (e-signed "${r.title}").`, by);

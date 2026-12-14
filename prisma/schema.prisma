@@ -108,6 +108,12 @@ model Investor {
   mwMin           Float?
   mwMax           Float?
   accredited      Boolean  @default(false)
+  // Master NDA (counts as the NDA for every listing). On file = ndaSignedAt set. ndaExpiresAt is the team's override of
+  // the renewal date; null = NDA_TERM_YEARS after ndaSignedAt (lib/nda.ts ndaExpiry).
+  ndaSignedAt     DateTime?
+  ndaExpiresAt    DateTime?
+  // Deprecated: replaced by ndaSignedAt. scripts/backfill-nda-dates.ts copies true values over on every build; only
+  // masterNdaChange still clears it. Drop the column (and those two) once the backfill has run in production.
   ndaSigned       Boolean  @default(false)
   stage           String   @default("PROSPECT") // pipeline stage, see lib/constants.ts
   source          String? // Referral, Conference, LinkedIn, Website, Import...
@@ -466,6 +472,11 @@ model DealStep {
   signerTitle String?
   message     String?
   reviewedAt  DateTime?
+  // NDA steps: when the investor signed (click-through or e-signature). Null for steps confirmed by the team or
+  // signed before this existed: createdAt stands in (lib/nda-db.ts). expiresAt overrides the renewal date; null =
+  // NDA_TERM_YEARS after signing. A new signature resets both.
+  signedAt    DateTime?
+  expiresAt   DateTime?
   createdAt   DateTime  @default(now())
 
   @@unique([projectId, investorId, step])
@@ -697,6 +708,9 @@ model SignatureRequest {
   signedType     String? // content type of the signed file
   signedHash     String? // SHA-256 of the signed file
   signedFileId   String? // copy filed in the listing's data room
+  // Signed NDAs with a developer contact or referral agent: the team's override of the renewal date; null =
+  // NDA_TERM_YEARS after signedAt. (Investor NDAs are tracked on their DealStep / master NDA instead.)
+  expiresAt      DateTime?
   createdBy      String?
   createdById    String?
   createdAt      DateTime  @default(now())
@@ -937,4 +951,14 @@ model AgentSettingsRow {
   config    String
   updatedBy String?
   updatedAt DateTime @updatedAt
+}
+
+// One renewal notice (task + email to the team) per NDA, renewal date and phase. key = lib/nda.ts noticeKey: a new
+// signature or an edited renewal date makes new keys, so notices start over. Created in the same transaction as the
+// task, so a notice is never sent twice and never claimed without its task.
+model NdaNotice {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  taskId    String?
+  createdAt DateTime @default(now())
 }
