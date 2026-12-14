@@ -64,7 +64,7 @@ export function ProjectForm({ p, developers, developerId, action, draft, develop
         <Field label={L("Capacity (MW)")}><input name="mw" defaultValue={p ? v(p.mw) : d.mw} required className="input" /></Field>
         <Field label={L("Facility type")}><Select name="facilityType" options={FACILITY_TYPES} defaultValue={p ? p.facilityType : d.facilityType} {...pickFirst} /></Field>
         <Field label="Deal type"><Select name="dealType" options={DEAL_TYPES} defaultValue={p ? p.dealType : d.dealType} {...pickFirst} /></Field>
-        <Field label="Funding needed ($)" group><FundingInput defaultValue={p ? p.fundingNeeded : d.fundingNeeded} required /></Field>
+        <Field label="Funding needed ($)"><FundingInput defaultValue={p ? p.fundingNeeded : d.fundingNeeded} required /></Field>
         <Field label={L("Project status")}><Select name="projectStatus" options={PROJECT_STATUSES} defaultValue={p ? p.projectStatus : d.projectStatus} {...pickFirst} /></Field>
         <Field label="Term"><input name="term" defaultValue={v(p?.term)} className="input" placeholder="e.g. 24 mo" /></Field>
         {!hideTeamFields && <>

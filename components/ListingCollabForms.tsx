@@ -77,9 +77,8 @@ export function AgentEditListingForm({ projectId, values, disabled }: { projectI
         {AGENT_EDIT_FIELDS.map((f) => {
           const v = values[f.key];
           const wide = f.kind === "long" || f.key === "title";
-          const Wrap = f.kind === "funding" ? "div" : "label"; // FundingInput has its own checkbox label
           return (
-            <Wrap key={f.key} className={`block text-sm ${wide ? "sm:col-span-2" : ""}`}>
+            <label key={f.key} className={`block text-sm ${wide ? "sm:col-span-2" : ""}`}>
               <span className="mb-1 block font-medium text-slate-700">{f.label}{f.help && <span className="ml-1 font-normal text-slate-500">({f.help})</span>}</span>
               {f.kind === "long" ? <textarea name={f.key} defaultValue={v ?? ""} rows={f.key === "summary" ? 5 : 3} className="input" />
                 : f.kind === "select" ? (
@@ -91,7 +90,7 @@ export function AgentEditListingForm({ projectId, values, disabled }: { projectI
                 : f.kind === "funding" ? <FundingInput name={f.key} defaultValue={typeof v === "number" ? v : null} />
                 : f.kind === "money" ? <MoneyInput name={f.key} defaultValue={typeof v === "number" ? v : null} />
                 : <input name={f.key} defaultValue={v ?? ""} inputMode={f.kind === "text" ? undefined : "decimal"} className="input" required={f.key === "title" || f.key === "mw"} />}
-            </Wrap>
+            </label>
           );
         })}
         <label className="block text-sm sm:col-span-2"><span className="mb-1 block font-medium text-slate-700">Note for the DEAC team (optional)</span><input name="note" maxLength={1000} className="input" placeholder="e.g. Developer confirmed the new interconnection date" /></label>

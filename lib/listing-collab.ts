@@ -20,7 +20,7 @@ export const AGENT_EDIT_FIELDS: readonly EditField[] = [
   { key: "state", label: "State / province", kind: "text" },
   { key: "county", label: "County", kind: "text" },
   { key: "city", label: "City", kind: "text" },
-  { key: "fundingNeeded", label: "Funding needed / asking price ($)", kind: "funding", help: "or tick Seeking Bid" },
+  { key: "fundingNeeded", label: "Funding needed / asking price ($)", kind: "funding", help: "or type Seeking Bid" },
   { key: "term", label: "Term", kind: "text" },
   { key: "useOfFunds", label: "Use of funds", kind: "long", help: "One \"Label: amount\" per line" },
   { key: "totalCapex", label: "Total capex ($)", kind: "money" },

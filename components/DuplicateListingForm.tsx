@@ -26,10 +26,10 @@ export function DuplicateListingForm({ id, title, dealType, fundingNeeded, used,
         <span className="label">Title</span>
         <input name="title" value={name} required className="input" onChange={(e) => { setName(e.target.value); setTouched(true); }} />
       </label>
-      <div className="block">
+      <label className="block">
         <span className="label">{type === "SALE" ? "Asking price ($)" : type === "LEASE" ? "Funding needed ($)" : "Raise ($)"}</span>
         <FundingInput defaultValue={fundingNeeded} />
-      </div>
+      </label>
       <div><button className="btn w-full" disabled={busy}>{busy ? "Duplicating…" : "Duplicate"}</button></div>
     </form>
   );
