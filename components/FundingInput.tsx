@@ -1,33 +1,57 @@
 "use client";
-import { useState } from "react";
-import { MoneyInput } from "@/components/MoneyInput";
-import { SEEKING_BID_LABEL, SEEKING_BID_VALUE } from "@/lib/funding";
+import { useLayoutEffect, useRef, useState } from "react";
+import { formatFundingInput, fundingInputError, fundingInputText, SEEKING_BID_LABEL } from "@/lib/funding";
 
 type Props = {
   name?: string;
-  /** Stored column value (null = Seeking Bid), or a form draft string ("SEEKING_BID", "12500000" or ""). */
+  /** Stored column value (null = Seeking Bid), or a draft string ("SEEKING_BID", "12500000" or ""). */
   defaultValue?: number | string | null;
   required?: boolean;
 };
 
+const LIST_ID = "funding-input-options";
+
 /**
- * Funding amount / asking price: a dollar amount, or tick "Seeking Bid" when the listing names no price.
- * Submits one field: the amount, or "SEEKING_BID" (read on the server with lib/funding.ts readFunding).
+ * Funding amount / asking price: type a dollar amount (shown as 1,000,000) or the words "Seeking Bid" when the
+ * listing names no price. Submits what is typed; the server reads it with lib/funding.ts readFunding.
  */
 export function FundingInput({ name = "fundingNeeded", defaultValue, required }: Props) {
-  const startBid = defaultValue === null || defaultValue === SEEKING_BID_VALUE;
-  const [bid, setBid] = useState(startBid);
-  const amount = startBid || defaultValue == null ? "" : String(defaultValue);
+  const [text, setText] = useState(() => fundingInputText(defaultValue));
+  const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+
+  // Keep the cursor after the same digit when the commas move (as MoneyInput does).
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || caret.current == null || document.activeElement !== el) return;
+    let digits = caret.current, pos = 0;
+    while (pos < text.length && digits > 0) { if (/[\d.]/.test(text[pos])) digits--; pos++; }
+    el.setSelectionRange(pos, pos);
+    caret.current = null;
+  }, [text]);
+
+  // An unreadable entry ("abc") blocks the save with a message instead of saving as $0.
+  useLayoutEffect(() => { ref.current?.setCustomValidity(fundingInputError(text)); }, [text]);
+
   return (
-    <div className="flex items-center gap-3">
-      {bid
-        ? <><input type="hidden" name={name} value={SEEKING_BID_VALUE} /><input className="input flex-1 bg-slate-50 text-slate-500" value={SEEKING_BID_LABEL} readOnly tabIndex={-1} aria-label="Funding amount" /></>
-        : <div className="flex-1"><MoneyInput name={name} defaultValue={amount} required={required} /></div>}
-      {/* Detached from the form so React's reset after a save does not untick it (see MarketPicker). */}
-      <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-slate-700">
-        <input type="checkbox" form="funding-detached" checked={bid} onChange={(e) => setBid(e.target.checked)} />
-        {SEEKING_BID_LABEL}
-      </label>
-    </div>
+    <>
+      <input
+        ref={ref}
+        name={name}
+        value={text}
+        required={required}
+        placeholder={`Amount or ${SEEKING_BID_LABEL}`}
+        list={LIST_ID}
+        autoComplete="off"
+        className="input"
+        onChange={(e) => {
+          const raw = e.target.value;
+          const next = formatFundingInput(raw);
+          if (!/[a-z]/i.test(raw)) caret.current = raw.slice(0, e.target.selectionStart ?? raw.length).replace(/[^\d.]/g, "").length;
+          setText(next);
+        }}
+      />
+      <datalist id={LIST_ID}><option value={SEEKING_BID_LABEL} /></datalist>
+    </>
   );
 }

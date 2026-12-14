@@ -29,7 +29,7 @@ export default function SubmitProject() {
           <Field label="Capacity (MW)"><input name="mw" inputMode="decimal" required className="input" /></Field>
           <Field label="Facility type"><Select name="facilityType" options={FACILITY_TYPES} /></Field>
           <Field label="Seeking"><Select name="dealType" options={DEAL_TYPES} /></Field>
-          <Field label="Funding needed ($)" group><FundingInput /></Field>
+          <Field label="Funding needed ($)"><FundingInput /></Field>
           <Field label="Project stage"><Select name="projectStatus" options={PROJECT_STATUSES} /></Field>
           <Field label="Power status"><Select name="powerStatus" options={OPTIONS.powerStatus} /></Field>
           <Field label="Months to power"><input name="monthsToPower" inputMode="numeric" className="input" /></Field>

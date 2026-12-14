@@ -4,11 +4,12 @@
 // readFunding / fundingColumn, so the column never needs a second flag beside it.
 import { usd } from "./format";
 import { assertNever } from "./tasks";
+import { formatMoneyInput } from "./money";
 
 export type Funding = { kind: "AMOUNT"; usd: number } | { kind: "SEEKING_BID" };
 
 export const SEEKING_BID_LABEL = "Seeking Bid";
-/** The value a funding form field submits for Seeking Bid (FundingInput, listing CSV/import drafts). */
+/** The value an import draft uses for Seeking Bid (FundingInput shows it as "Seeking Bid"). */
 export const SEEKING_BID_VALUE = "SEEKING_BID";
 
 export const fundingOf = (column: number | null): Funding => (column == null ? { kind: "SEEKING_BID" } : { kind: "AMOUNT", usd: column });
@@ -49,8 +50,24 @@ export function readFunding(raw: unknown): Funding | undefined {
   return Number.isFinite(n) && n >= 0 ? { kind: "AMOUNT", usd: n } : undefined;
 }
 
-/** The form value for a stored funding column: "SEEKING_BID" or the plain number. */
-export const fundingFormValue = (column: number | null) => (column == null ? SEEKING_BID_VALUE : String(column));
+/** What the funding box shows for a stored column or a draft value: "Seeking Bid", "12,500,000" or "". */
+export function fundingInputText(v: number | string | null | undefined): string {
+  if (v === null || v === SEEKING_BID_VALUE) return SEEKING_BID_LABEL;
+  return v == null ? "" : formatFundingInput(String(v));
+}
+
+/**
+ * Formats what is typed in the funding box. Digits get thousands separators (1,000,000). Words are kept as typed so
+ * "Seeking Bid" can be spelled out, and become "Seeking Bid" once they read as Seeking Bid.
+ */
+export function formatFundingInput(raw: string): string {
+  if (!/[a-z]/i.test(raw)) return formatMoneyInput(raw);
+  return readFunding(raw)?.kind === "SEEKING_BID" ? SEEKING_BID_LABEL : raw.replace(/[^a-z\s_-]/gi, "").replace(/\s+/g, " ").trimStart();
+}
+
+/** Why the funding box can't be saved, or "" when it can (empty is left to `required`). */
+export const fundingInputError = (text: string) =>
+  !text.trim() || readFunding(text) ? "" : `Enter a dollar amount or "${SEEKING_BID_LABEL}".`;
 
 
 /** The funding column from a submitted form field (FundingInput). An empty or unreadable value gives `fallback`. */
